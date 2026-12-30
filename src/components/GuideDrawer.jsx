@@ -42,9 +42,74 @@ const GuideDrawer = ({ isOpen, onClose }) => {
           </div>
 
           <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
+            <div className="p-4 bg-[#181B26] border border-white/10 rounded-2xl space-y-3">
+              <h3 className="text-sm font-semibold text-white">How to Use This Calculator</h3>
+              <ol className="space-y-2.5 text-xs text-slate-300 leading-relaxed">
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-0.5 w-5 h-5 rounded-full bg-[#D9F95B] text-[#0B0D12] font-bold text-[11px] flex items-center justify-center shrink-0">
+                    1
+                  </span>
+                  <span>
+                    <strong className="text-white font-semibold">Configure Your Rig:</strong>{' '}
+                    Select platform/trim (<strong className="text-slate-200">Change</strong> in the left rail or{' '}
+                    <strong className="text-slate-200">Edit</strong> on mobile),{' '}
+                    <strong className="text-slate-200">Engine</strong>,{' '}
+                    <strong className="text-slate-200">Transmission</strong>,{' '}
+                    <strong className="text-slate-200">Axle Ratio</strong>, and measured{' '}
+                    <strong className="text-slate-200">Actual Tire</strong> diameter (or use{' '}
+                    <strong className="text-slate-200">Voice</strong>).
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-0.5 w-5 h-5 rounded-full bg-[#D9F95B] text-[#0B0D12] font-bold text-[11px] flex items-center justify-center shrink-0">
+                    2
+                  </span>
+                  <span>
+                    <strong className="text-white font-semibold">Compare Setups (+ Compare):</strong>{' '}
+                    Add up to 5 color-coded setups (<strong className="text-slate-200">Setup A</strong>,{' '}
+                    <strong className="text-slate-200">Setup B</strong>, &hellip;) to see live RPM, torque,
+                    and crawl ratio deltas against Setup A.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-0.5 w-5 h-5 rounded-full bg-[#D9F95B] text-[#0B0D12] font-bold text-[11px] flex items-center justify-center shrink-0">
+                    3
+                  </span>
+                  <span>
+                    <strong className="text-white font-semibold">Switch Analysis Views:</strong>{' '}
+                    Toggle <strong className="text-slate-200">RPM Chart</strong> (emerald 1500–2500 RPM cruise band
+                    + left engine torque silhouettes), <strong className="text-slate-200">Wheel Torque</strong>{' '}
+                    (Wheel lb-ft, Road Thrust lbs, and Engine Dyno), and{' '}
+                    <strong className="text-slate-200">Gear Breakdown</strong> (55–80 MPH toggles + stacked
+                    ratios + 4-Low @ 1k RPM).
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-0.5 w-5 h-5 rounded-full bg-[#D9F95B] text-[#0B0D12] font-bold text-[11px] flex items-center justify-center shrink-0">
+                    4
+                  </span>
+                  <span>
+                    <strong className="text-white font-semibold">Filter Gears &amp; Read Overlap Rings:</strong>{' '}
+                    Use gear presets or tap gear pills (<strong className="text-slate-200">1–8</strong>)—multi-color
+                    ring segments show which setups share each gear across 4/5/6/8-speed gearboxes; hover charts for
+                    snapped MPH/RPM readouts.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <span className="mt-0.5 w-5 h-5 rounded-full bg-[#D9F95B] text-[#0B0D12] font-bold text-[11px] flex items-center justify-center shrink-0">
+                    5
+                  </span>
+                  <span>
+                    <strong className="text-white font-semibold">Bookmark &amp; Share:</strong>{' '}
+                    Active setup parameters sync automatically to the URL query string.
+                  </span>
+                </li>
+              </ol>
+            </div>
+
             <p className="text-sm text-slate-300 leading-relaxed">
-              Finding the right axle gear ratio for your Jeep Wrangler (JL) or Gladiator (JT) balances
-              effortless 8th-gear highway cruising (1500–2500 RPM) with controlled off-road 4-Low crawling.
+              Finding the right axle gear ratio for your Jeep Wrangler (JK, JL) or Gladiator (JT) balances
+              effortless top-gear highway cruising (1500–2500 RPM) with controlled off-road 4-Low crawling.
             </p>
 
             <div className="space-y-3">

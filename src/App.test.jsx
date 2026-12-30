@@ -96,6 +96,7 @@ describe('Overland Dusk UI smoke & regression tests', () => {
   it('renders GuideDrawer in obsidian dark theme when open', () => {
     const html = renderToStaticMarkup(<GuideDrawer isOpen={true} onClose={() => {}} />);
     expect(html).toContain('bg-[#10121A]');
+    expect(html).toContain('How to Use This Calculator');
     expect(html).toContain('Jeep JL &amp; JT Gearing Guide');
   });
 
