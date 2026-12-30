@@ -11,10 +11,6 @@ Track upcoming features and ideas here as we go. Move completed items to **Done*
     - **4th Gen (2024+):** `2.4L Turbo` paired with 8-speed automatic or 6-speed manual.
   - Update the header title and Gearing Guide copy dynamically when a non-Jeep vehicle is selected.
 
-- [ ] **Export Comparison Data to CSV**
-  - Add a client-side **Export CSV** action that generates a downloadable `.csv` file with zero backend dependencies.
-  - Include all active setups (`Setup A`, `Setup B`, ...), their powertrain/tire summary metrics (`Effective Ratio`, `Crawl Ratio`, `4-Low @ 1k RPM`), and the per-gear breakdown (gear ratios, usable/max speed windows, cruise RPM, and wheel torque).
-
 - [ ] **Robust Voice & Natural-Language Setup Input** *(currently hidden)*
   - Existing prototype hooks (`src/hooks/useVoiceInput.js`, `src/utils/voiceParser.js`) remain in the repo for future reuse.
   - Add live transcript preview and user confirmation before mutating setup fields.
@@ -27,3 +23,4 @@ Track upcoming features and ideas here as we go. Move completed items to **Done*
 - [x] JT/JL 6-speed manual (`D478 / AL6`) and JK Wrangler transmissions (`W5A580`, `NSG370`, `42RLE`)
 - [x] Segmented multi-setup gear pill outlines, multi-engine torque silhouettes, and `Engine Dyno` view
 - [x] DigitalOcean App Platform deployment config for `gears.rongaulden.com`
+- [x] Export comparison data to CSV (`Export CSV` in Setup Comparison table)

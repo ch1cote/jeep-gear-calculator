@@ -7,6 +7,7 @@ import {
 } from '../utils/gearMath';
 import { getEngineTorqueCurve } from '../data/jeepData';
 import useStickyTableHeader from '../hooks/useStickyTableHeader';
+import { downloadComparisonCsv } from '../utils/csvExport';
 
 const SETUP_COLORS = ['#D9F95B', '#38BDF8', '#FB7185', '#FBBF24', '#C084FC'];
 
@@ -84,6 +85,18 @@ const ResultsGrid = ({ scenarios = [], activeIndex = 0, onSelect }) => {
         needsScrollX ? '' : 'overflow-clip'
       }`}
     >
+      <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-white/10">
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          Setup Comparison
+        </span>
+        <button
+          type="button"
+          onClick={() => downloadComparisonCsv(validScenarios, 70)}
+          className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-slate-100 border border-white/10 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors"
+        >
+          Export CSV
+        </button>
+      </div>
       <div
         ref={wrapperRef}
         className={`${needsScrollX ? 'overflow-x-auto' : 'overflow-clip'} sm:rounded-3xl`}

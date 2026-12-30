@@ -7,6 +7,9 @@
 #   agent-run [max_runs=10] [max_turns=15] [timeout_sec=600]
 #   claude-local [model=gemma26b-mlx-code] [claude flags...]
 
+# Ensure claude CLI in ~/.local/bin is available even in non-interactive shells
+export PATH="$HOME/.local/bin:$PATH"
+
 # Cut context memory overhead in half for local Ollama inference
 export OLLAMA_FLASH_ATTENTION=1
 export OLLAMA_KV_CACHE_TYPE="q8_0"
@@ -173,7 +176,7 @@ agent-run() {
     _agent_timeout "$timeout_sec" claude-local -p "Complete ONLY this single task:
 $next_task
 
-Read only the files named in this task (or files reported in a check error), make targeted Edit calls (avoid rewriting untouched code), verify with '$check_cmd', and stop. Do NOT edit PLAN.md or any file in plans/." --max-turns "$turn_budget" --permission-mode acceptEdits --allowedTools "Bash(npm *),Bash(pytest *)" 2>&1 | tee "$run_log"
+Read only the files named in this task (or files reported in a check error), make targeted Edit calls (avoid rewriting untouched code), verify with '$check_cmd', and stop. As soon as '$check_cmd' exits 0, reply in 1 short sentence and stop immediately without calling any more tools. Do NOT edit PLAN.md or any file in plans/." --max-turns "$turn_budget" --permission-mode acceptEdits --allowedTools "Bash(npm *),Bash(pytest *)" 2>&1 | tee "$run_log"
     claude_rc=${pipestatus[1]}
 
     has_claude_err=0
@@ -226,7 +229,7 @@ Read only the files named in this task (or files reported in a check error), mak
       _agent_timeout 180 claude-local -p "In $task_file, this exact task failed twice due to size or turn limits:
 $next_task
 
-Replace ONLY that exact line in $task_file with 2 or 3 smaller '- [ ]' sub-items (1 file each, under 120 lines, exact paths pinned). Do not edit any code." --max-turns 5 --permission-mode acceptEdits
+Replace ONLY that exact line in $task_file with 2 or 3 smaller '- [ ]' sub-items (1 file each, under 120 lines, exact paths pinned). Do not edit any code." --max-turns 8 --permission-mode acceptEdits
       if ! grep -Fxq -- "$next_task" "$task_file" && grep -q -E '^[[:space:]]*- \[ \]' "$task_file"; then
         echo "→ Split succeeded; resetting strikes for new sub-tasks."
         strikes=0
