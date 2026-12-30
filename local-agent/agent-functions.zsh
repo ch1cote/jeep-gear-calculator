@@ -4,7 +4,7 @@
 #
 # Usage:
 #   agent-map [src_dir]
-#   agent-run [max_runs=10] [max_turns=15] [timeout_sec=600]
+#   agent-run [--quiet|-q] [max_runs=10] [max_turns=12] [timeout_sec=600]
 #   claude-local [model=gemma26b-mlx-code] [claude flags...]
 
 # Ensure claude CLI in ~/.local/bin is available even in non-interactive shells
@@ -50,8 +50,10 @@ _agent_timeout() {
   (
     sleep "$secs"
     if kill -0 "$cmd_pid" 2>/dev/null; then
+      pkill -TERM -P "$cmd_pid" 2>/dev/null
       kill -TERM "$cmd_pid" 2>/dev/null
       sleep 5
+      pkill -KILL -P "$cmd_pid" 2>/dev/null
       kill -KILL "$cmd_pid" 2>/dev/null
     fi
   ) &!
@@ -133,8 +135,14 @@ PY
 }
 
 agent-run() {
+  local quiet="${AGENT_QUIET:-0}"
+  while [[ "$1" == "-q" || "$1" == "--quiet" ]]; do
+    quiet=1
+    shift
+  done
+
   local max_runs=${1:-10}
-  local max_turns=${2:-15}
+  local max_turns=${2:-12}
   local timeout_sec=${3:-600}
   local src_dir="${AGENT_SRC_DIR:-src}"
   local check_cmd="${AGENT_CHECK_CMD:-npm run check}"
@@ -144,7 +152,7 @@ agent-run() {
   local strikes=0
   local stall_count=0
   local max_stalls=5
-  local entry task_file next_task turn_budget claude_rc has_claude_err has_diff check_ok has_blocker blocker_note
+  local entry task_file next_task turn_budget run_start elapsed claude_rc has_claude_err has_diff check_ok has_blocker blocker_note
 
   [[ -f PLAN.md ]] || {
     echo "No PLAN.md found in $PWD"
@@ -166,18 +174,28 @@ agent-run() {
     fi
     turn_budget=$max_turns
     (( strikes == 1 )) && turn_budget=$((max_turns + 5))
-    echo "=== Run $i / $max_runs [$task_file] (turns=$turn_budget, strikes=$strikes) ==="
-    echo "Task: $next_task"
+    echo "=== Run $i/$max_runs [$task_file] (turns=$turn_budget, strikes=$strikes) ==="
+    (( quiet )) || echo "Task: $next_task"
     rm -rf "$backup_dir" && mkdir -p "$backup_dir"
     cp PLAN.md "$backup_dir/"
     [[ -d plans ]] && cp -r plans "$backup_dir/"
     [[ -d "$src_dir" ]] && cp -r "$src_dir" "$backup_dir/"
 
-    _agent_timeout "$timeout_sec" claude-local -p "Complete ONLY this single task:
+    run_start=$SECONDS
+    if (( quiet )); then
+      _agent_timeout "$timeout_sec" claude-local -p "Complete ONLY this single task:
+$next_task
+
+Read only the files named in this task (or files reported in a check error), make targeted Edit calls (avoid rewriting untouched code), verify with '$check_cmd', and stop. As soon as '$check_cmd' exits 0, reply in 1 short sentence and stop immediately without calling any more tools. Do NOT edit PLAN.md or any file in plans/." --max-turns "$turn_budget" --permission-mode acceptEdits --allowedTools "Bash(npm *),Bash(pytest *)" > "$run_log" 2>&1
+      claude_rc=$?
+    else
+      _agent_timeout "$timeout_sec" claude-local -p "Complete ONLY this single task:
 $next_task
 
 Read only the files named in this task (or files reported in a check error), make targeted Edit calls (avoid rewriting untouched code), verify with '$check_cmd', and stop. As soon as '$check_cmd' exits 0, reply in 1 short sentence and stop immediately without calling any more tools. Do NOT edit PLAN.md or any file in plans/." --max-turns "$turn_budget" --permission-mode acceptEdits --allowedTools "Bash(npm *),Bash(pytest *)" 2>&1 | tee "$run_log"
-    claude_rc=${pipestatus[1]}
+      claude_rc=${pipestatus[1]}
+    fi
+    elapsed=$(( SECONDS - run_start ))
 
     has_claude_err=0
     if (( claude_rc != 0 )) || grep -qE "Prompt is too long|API Error:|Reached max turns|output token maximum|llama-server terminated|ECONNREFUSED" "$run_log"; then
@@ -190,13 +208,13 @@ Read only the files named in this task (or files reported in a check error), mak
     fi
 
     check_ok=0
-    eval "$check_cmd" > /dev/null 2>&1 && check_ok=1
+    _agent_timeout 90 eval "$check_cmd" > /dev/null 2>&1 && check_ok=1
     has_blocker=0
     [[ -f BLOCKER.md ]] && has_blocker=1
 
     if (( has_claude_err == 0 && has_diff == 1 && check_ok == 1 && has_blocker == 0 )); then
       _agent_mark_task "$task_file" "$next_task" "- [x]"
-      echo "✓ Completed ($task_file updated)"
+      echo "✓ Completed in ${elapsed}s ($task_file updated)"
       agent-map "$src_dir"
       strikes=0
       stall_count=0
@@ -208,7 +226,7 @@ Read only the files named in this task (or files reported in a check error), mak
       blocker_note=$(cat BLOCKER.md)
       rm -f BLOCKER.md
     fi
-    echo "✗ Failed (rc=$claude_rc, claude_err=$has_claude_err, diff=$has_diff, check_ok=$check_ok, blocker=$has_blocker) — restoring snapshot"
+    echo "✗ Failed in ${elapsed}s (rc=$claude_rc, claude_err=$has_claude_err, diff=$has_diff, check_ok=$check_ok, blocker=$has_blocker) — restoring snapshot"
     cp "$backup_dir/PLAN.md" PLAN.md
     if [[ -d "$backup_dir/plans" ]]; then
       rm -rf plans && cp -r "$backup_dir/plans" plans
@@ -225,11 +243,18 @@ Read only the files named in this task (or files reported in a check error), mak
     if (( strikes == 1 )); then
       echo "→ Strike 1: retrying next run with $((max_turns + 5)) turns."
     elif (( strikes == 2 )); then
-      echo "→ Strike 2: running 5-turn Decomposer pass on $task_file..."
-      _agent_timeout 180 claude-local -p "In $task_file, this exact task failed twice due to size or turn limits:
+      echo "→ Strike 2: running 8-turn Decomposer pass on $task_file..."
+      if (( quiet )); then
+        _agent_timeout 180 claude-local -p "In $task_file, this exact task failed twice due to size or turn limits:
 $next_task
 
-Replace ONLY that exact line in $task_file with 2 or 3 smaller '- [ ]' sub-items (1 file each, under 120 lines, exact paths pinned). Do not edit any code." --max-turns 8 --permission-mode acceptEdits
+Replace ONLY that exact line in $task_file with 2 or 3 smaller '- [ ]' sub-items (1 file each, under 120 lines, exact paths pinned). Do not edit any code." --max-turns 8 --permission-mode acceptEdits --allowedTools "Read,Edit,Write" >> "$run_log" 2>&1
+      else
+        _agent_timeout 180 claude-local -p "In $task_file, this exact task failed twice due to size or turn limits:
+$next_task
+
+Replace ONLY that exact line in $task_file with 2 or 3 smaller '- [ ]' sub-items (1 file each, under 120 lines, exact paths pinned). Do not edit any code." --max-turns 8 --permission-mode acceptEdits --allowedTools "Read,Edit,Write"
+      fi
       if ! grep -Fxq -- "$next_task" "$task_file" && grep -q -E '^[[:space:]]*- \[ \]' "$task_file"; then
         echo "→ Split succeeded; resetting strikes for new sub-tasks."
         strikes=0
