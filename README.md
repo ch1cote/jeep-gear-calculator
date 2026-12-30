@@ -41,31 +41,14 @@ On a 24 GB Mac, if you are running npm run dev or previewing in a browser right 
 
 ## Local Agent Workflow (32K / 24GB MLX)
 
-### Running & Mapping Tasks
-- **Run queued tasks:** `agent-run <max_runs> <max_turns>` (e.g., `agent-run 8 15` — size `max_runs` to `total_tasks + 3`)
-- **Refresh `CLAUDE.md` file map:** `python3 ~/.claude/hooks/update-file-map.py src`
-- **Verify build + unit/smoke tests:** `npm run check`
-
-### Live Monitoring
-- **Watch Claude `IN`/`OUT` tokens & tool calls:** `watch -n 3 python3 ~/.claude/watch-tokens.py`
-  - Without `watch`: `while true; do clear; python3 ~/.claude/watch-tokens.py; sleep 3; done`
-- **Stream Ollama server logs:** `tail -n 40 -f ~/.ollama/logs/server.log`
-- **Check loaded model & VRAM:** `ollama ps`
-- **Check Mac unified memory pressure:** `memory_pressure | grep -E "free percentage|Pages free"`
-- **Post-mortem crash check:** `grep -B 20 "llama-server terminated" ~/.ollama/logs/server.log | tail -n 25`
-
-### Model Lifecycle & Dev Preview
-Always unload the model before running `npm run dev` or opening a browser preview to keep 24GB unified memory clear:
-- **Unload model cleanly:** `ollama stop gemma26b-mlx-code`
-- **Force-stop wedged runner:** `pkill -f "ollama runner"`
-- **Restart Ollama daemon:** `pkill -9 ollama && open -a Ollama`
-- **Start dev server:** `npm run dev`
-
-## Local Agent Workflow (32K / 24GB MLX)
+### Setup & Functions
+Source the tracked local-agent shell functions (contains `claude-local`, `agent-run`, and `agent-map`):
+- `source local-agent/agent-functions.zsh` (or add that full path to your `~/.zshrc`)
+- Repo-tracked file-map script: `local-agent/update-file-map.py`
 
 ### Running & Mapping Tasks
 - **Run queued tasks:** `agent-run <max_runs> <max_turns>` (e.g., `agent-run 8 15` — size `max_runs` to `total_tasks + 3`)
-- **Refresh `CLAUDE.md` file map:** `python3 ~/.claude/hooks/update-file-map.py src`
+- **Refresh `CLAUDE.md` file map:** `agent-map src` (runs `python3 local-agent/update-file-map.py src`)
 - **Verify build + unit/smoke tests:** `npm run check`
 
 ### Live Monitoring
