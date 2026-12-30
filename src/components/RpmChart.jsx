@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { calcRpm, interpolateEngineTorque } from '../utils/gearMath';
+import { calcRpm, calcSpeedForRpm, interpolateEngineTorque } from '../utils/gearMath';
 import { DEFAULT_ENGINE_ID, getEngineTorqueCurve } from '../data/jeepData';
+import GearPillButton, { SETUP_COLORS, getMatchingSetupsForGear } from './GearPillButton';
 
-const SETUP_COLORS = ['#D9F95B', '#38BDF8', '#FB7185', '#FBBF24', '#C084FC'];
 const DASH_STYLES = ['', '8 4', '2 4', '8 3 2 3'];
 
 const formatOrdinal = (n) => {
@@ -68,33 +68,69 @@ const RpmChart = ({
   const getX = (speed) => padding.left + (speed / maxSpeed) * plotW;
   const getY = (rpm) => padding.top + plotH - (rpm / maxRpm) * plotH;
 
-  // Build vertical engine torque silhouette along the left Y-axis (1000..min(redline, maxRpm))
-  const activeSetupCfg = scenarios[activeIndex]?.config || scenarios[activeIndex];
-  const torqueCurve = getEngineTorqueCurve(activeSetupCfg?.engineId || engineId);
-  const silMaxW = plotW * 0.2;
-  const minCurveLbFt = Math.min(...torqueCurve.points.map((pt) => pt.lbFt));
-  const silBaseLbFt = minCurveLbFt * 0.65;
-  const getSilX = (lbFt) => {
-    const ratio = Math.max(
-      0,
-      Math.min(1, (lbFt - silBaseLbFt) / (torqueCurve.peakLbFt - silBaseLbFt))
-    );
-    return padding.left + ratio * silMaxW;
+  // Group unique engines across compared setups for left Y-axis torque silhouettes
+  const engineMap = new Map();
+  const effectiveScenarios = scenarios.length > 0 ? scenarios : [{ config: { engineId } }];
+  effectiveScenarios.forEach((rawSetup, sIndex) => {
+    const cfg = rawSetup?.config || rawSetup;
+    const curve = getEngineTorqueCurve(cfg?.engineId || engineId);
+    const setupColor = SETUP_COLORS[sIndex % SETUP_COLORS.length];
+    const setupLabel = rawSetup?.title || `Setup ${String.fromCharCode(65 + sIndex)}`;
+    if (!engineMap.has(curve.id)) {
+      engineMap.set(curve.id, { curve, setupColor, setupLabels: [setupLabel] });
+    } else {
+      engineMap.get(curve.id).setupLabels.push(setupLabel);
+    }
+  });
+  const engineGroups = Array.from(engineMap.values());
+  const isMultiEngine = engineGroups.length > 1;
+  const singleTorqueCurve = engineGroups[0].curve;
+
+  const silMaxW = isMultiEngine ? plotW * 0.24 : plotW * 0.2;
+  const globalPeakLbFt = Math.max(...engineGroups.map((g) => g.curve.peakLbFt));
+  const minSingleLbFt = Math.min(...singleTorqueCurve.points.map((pt) => pt.lbFt));
+  const singleBaseLbFt = minSingleLbFt * 0.65;
+
+  const buildSilhouette = (curve) => {
+    const getSilX = (lbFt) => {
+      if (isMultiEngine) {
+        const ratio = Math.max(0, Math.min(1, lbFt / globalPeakLbFt));
+        return padding.left + ratio * silMaxW;
+      }
+      const ratio = Math.max(
+        0,
+        Math.min(1, (lbFt - singleBaseLbFt) / (curve.peakLbFt - singleBaseLbFt))
+      );
+      return padding.left + ratio * silMaxW;
+    };
+
+    const samples = curve.points.filter((pt) => pt.rpm <= maxRpm);
+    const topLbFt = interpolateEngineTorque(maxRpm, curve.points);
+    if (topLbFt !== null && samples[samples.length - 1]?.rpm < maxRpm) {
+      samples.push({ rpm: maxRpm, lbFt: topLbFt });
+    }
+
+    const edgePts = samples.map((pt) => `${getSilX(pt.lbFt)},${getY(pt.rpm)}`);
+    const areaPath =
+      samples.length >= 2
+        ? `M ${padding.left},${getY(samples[0].rpm)} L ${edgePts.join(' L ')} L ${padding.left},${getY(samples[samples.length - 1].rpm)} Z`
+        : '';
+    const strokePath = samples.length >= 2 ? `M ${edgePts.join(' L ')}` : '';
+    const peakInView = curve.peakRpm <= maxRpm;
+
+    return {
+      areaPath,
+      strokePath,
+      peakInView,
+      peakX: getSilX(curve.peakLbFt),
+      peakY: getY(curve.peakRpm),
+    };
   };
 
-  const silSamples = torqueCurve.points.filter((pt) => pt.rpm <= maxRpm);
-  const topLbFt = interpolateEngineTorque(maxRpm, torqueCurve.points);
-  if (topLbFt !== null && silSamples[silSamples.length - 1]?.rpm < maxRpm) {
-    silSamples.push({ rpm: maxRpm, lbFt: topLbFt });
-  }
-
-  const silEdgePoints = silSamples.map((pt) => `${getSilX(pt.lbFt)},${getY(pt.rpm)}`);
-  const silAreaPath =
-    silSamples.length >= 2
-      ? `M ${padding.left},${getY(silSamples[0].rpm)} L ${silEdgePoints.join(' L ')} L ${padding.left},${getY(silSamples[silSamples.length - 1].rpm)} Z`
-      : '';
-  const silStrokePath = silSamples.length >= 2 ? `M ${silEdgePoints.join(' L ')}` : '';
-  const peakInView = torqueCurve.peakRpm <= maxRpm;
+  // Sort wider silhouettes behind narrower ones when comparing multiple engines
+  const renderedEngineGroups = [...engineGroups]
+    .sort((a, b) => b.curve.peakLbFt - a.curve.peakLbFt)
+    .map((g) => ({ ...g, sil: buildSilhouette(g.curve) }));
 
   const sortedSelectedGears = [...selectedGears].sort((a, b) => b - a);
   const isAllSelected = selectedGears.length === maxGearCount;
@@ -123,6 +159,7 @@ const RpmChart = ({
   const setupSeries = scenarios.map((rawSetup, sIndex) => {
     const cfg = rawSetup.config || rawSetup;
     const trans = cfg.transmission || transmission;
+    const setupCurve = getEngineTorqueCurve(cfg.engineId || engineId);
     const setupLabel = `Setup ${String.fromCharCode(65 + sIndex)}`;
     const color = SETUP_COLORS[sIndex % SETUP_COLORS.length];
 
@@ -132,14 +169,26 @@ const RpmChart = ({
         if (!selectedGears.includes(gearNum)) return null;
         const rank = sortedSelectedGears.indexOf(gearNum);
         const dasharray = DASH_STYLES[rank] || '';
-        const endRpm = calcRpm(maxSpeed, cfg.axleRatio, gear.ratio, cfg.actualTireDiameter);
+        const redlineMph = calcSpeedForRpm(
+          setupCurve.redline,
+          cfg.axleRatio,
+          gear.ratio,
+          cfg.actualTireDiameter
+        );
+        const endSpeed = Math.min(maxSpeed, redlineMph);
+        const endRpm = calcRpm(endSpeed, cfg.axleRatio, gear.ratio, cfg.actualTireDiameter);
+        const hitsRedline = redlineMph < maxSpeed && setupCurve.redline <= maxRpm;
         return {
           gearNum,
           gearLabel: formatOrdinal(gearNum),
           ratio: gear.ratio,
           dasharray,
           rank,
-          path: `M ${getX(0)},${getY(0)} L ${getX(maxSpeed)},${getY(endRpm)}`,
+          redlineMph,
+          endSpeed,
+          endRpm,
+          hitsRedline,
+          path: `M ${getX(0)},${getY(0)} L ${getX(endSpeed)},${getY(endRpm)}`,
         };
       })
       .filter(Boolean);
@@ -147,6 +196,7 @@ const RpmChart = ({
     return {
       sIndex,
       setupLabel,
+      setupCurve,
       cfg,
       color,
       opacity: isAllSelected && scenarios.length > 1 && sIndex !== activeIndex ? 0.28 : 1,
@@ -161,12 +211,11 @@ const RpmChart = ({
     const allPoints = [];
 
     setupSeries.forEach((s) => {
-      const setupCurve = getEngineTorqueCurve(s.cfg.engineId || engineId);
       s.gearPaths.forEach((gp) => {
         const rpm = calcRpm(hoverMph, s.cfg.axleRatio, gp.ratio, s.cfg.actualTireDiameter);
-        const crankLbFt = interpolateEngineTorque(rpm, setupCurve.points);
+        const crankLbFt = interpolateEngineTorque(rpm, s.setupCurve.points);
         const y = getY(rpm);
-        const inPlot = rpm >= 0 && rpm <= maxRpm;
+        const inPlot = rpm >= 0 && rpm <= maxRpm && hoverMph <= gp.redlineMph + 0.01;
         allPoints.push({
           key: `${s.sIndex}-${gp.gearNum}`,
           setupLabel: s.setupLabel,
@@ -234,14 +283,16 @@ const RpmChart = ({
           })}
         </div>
 
-        <div className="flex justify-center gap-1 flex-wrap">
+        <div className="flex justify-center gap-1.5 flex-wrap">
           {Array.from({ length: maxGearCount }, (_, i) => {
             const gearNum = i + 1;
             const isSelected = selectedGears.includes(gearNum);
             return (
-              <button
+              <GearPillButton
                 key={gearNum}
-                type="button"
+                gearNum={gearNum}
+                isSelected={isSelected}
+                matchingSetups={getMatchingSetupsForGear(scenarios, transmission, gearNum)}
                 onClick={() => {
                   if (isSelected) {
                     if (selectedGears.length > 1) {
@@ -251,14 +302,7 @@ const RpmChart = ({
                     setSelectedGears([...selectedGears, gearNum].sort((a, b) => a - b));
                   }
                 }}
-                className={`w-7 h-7 flex items-center justify-center text-xs font-bold rounded-full transition-colors ${
-                  isSelected
-                    ? 'bg-[#D9F95B] text-[#0B0D12]'
-                    : 'bg-white/10 text-slate-300 border border-white/15 hover:border-white/35'
-                }`}
-              >
-                {gearNum}
-              </button>
+              />
             );
           })}
         </div>
@@ -275,10 +319,26 @@ const RpmChart = ({
             <clipPath id="rpm-plot-clip">
               <rect x={padding.left} y={padding.top} width={plotW} height={plotH} />
             </clipPath>
-            <linearGradient id="pentastar-torque-grad" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#FBBF24" stopOpacity="0.03" />
-              <stop offset="100%" stopColor="#FBBF24" stopOpacity="0.16" />
-            </linearGradient>
+            {isMultiEngine ? (
+              renderedEngineGroups.map((group) => (
+                <linearGradient
+                  key={group.curve.id}
+                  id={`torque-grad-${group.curve.id}`}
+                  x1="0"
+                  y1="0"
+                  x2="1"
+                  y2="0"
+                >
+                  <stop offset="0%" stopColor={group.setupColor} stopOpacity="0.03" />
+                  <stop offset="100%" stopColor={group.setupColor} stopOpacity="0.16" />
+                </linearGradient>
+              ))
+            ) : (
+              <linearGradient id="pentastar-torque-grad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#FBBF24" stopOpacity="0.03" />
+                <stop offset="100%" stopColor="#FBBF24" stopOpacity="0.16" />
+              </linearGradient>
+            )}
           </defs>
 
           <rect
@@ -289,37 +349,52 @@ const RpmChart = ({
             fill="rgba(52, 211, 153, 0.12)"
           />
 
-          {silAreaPath && (
-            <g clipPath="url(#rpm-plot-clip)" data-testid="torque-silhouette">
-              <path d={silAreaPath} fill="url(#pentastar-torque-grad)" />
-              <path
-                d={silStrokePath}
-                fill="none"
-                stroke="rgba(251, 191, 36, 0.32)"
-                strokeWidth="1.25"
-                strokeDasharray="3 3"
-              />
-              {peakInView && (
-                <g>
-                  <circle
-                    cx={getSilX(torqueCurve.peakLbFt)}
-                    cy={getY(torqueCurve.peakRpm)}
-                    r="2.8"
-                    fill="#FBBF24"
-                    fillOpacity="0.65"
+          <g clipPath="url(#rpm-plot-clip)" data-testid="torque-silhouette">
+            {renderedEngineGroups.map((group) => {
+              if (!group.sil.areaPath) return null;
+              const strokeColor = isMultiEngine ? group.setupColor : '#FBBF24';
+              const fillId = isMultiEngine
+                ? `url(#torque-grad-${group.curve.id})`
+                : 'url(#pentastar-torque-grad)';
+              const labelText = isMultiEngine
+                ? `${group.curve.shortLabel} · ${group.curve.peakLbFt} lb-ft peak`
+                : `${group.curve.peakLbFt} lb-ft peak`;
+
+              return (
+                <g key={group.curve.id}>
+                  <path d={group.sil.areaPath} fill={fillId} />
+                  <path
+                    d={group.sil.strokePath}
+                    fill="none"
+                    stroke={strokeColor}
+                    strokeOpacity={isMultiEngine ? '0.55' : '0.32'}
+                    strokeWidth="1.25"
+                    strokeDasharray="3 3"
                   />
-                  <text
-                    x={getSilX(torqueCurve.peakLbFt) + 6}
-                    y={getY(torqueCurve.peakRpm) + 3}
-                    fontSize="9.5"
-                    fill="rgba(251, 191, 36, 0.65)"
-                  >
-                    {torqueCurve.peakLbFt} lb-ft peak
-                  </text>
+                  {group.sil.peakInView && (
+                    <g>
+                      <circle
+                        cx={group.sil.peakX}
+                        cy={group.sil.peakY}
+                        r="2.8"
+                        fill={strokeColor}
+                        fillOpacity={isMultiEngine ? '0.9' : '0.65'}
+                      />
+                      <text
+                        x={group.sil.peakX + 6}
+                        y={group.sil.peakY + 3}
+                        fontSize="9.5"
+                        fill={strokeColor}
+                        fillOpacity={isMultiEngine ? '0.92' : '0.65'}
+                      >
+                        {labelText}
+                      </text>
+                    </g>
+                  )}
                 </g>
-              )}
-            </g>
-          )}
+              );
+            })}
+          </g>
 
           {[0, 0.25, 0.5, 0.75, 1].map((p) => (
             <line
@@ -348,14 +423,25 @@ const RpmChart = ({
             {setupSeries.map((s) => (
               <g key={s.sIndex} style={{ opacity: s.opacity }}>
                 {s.gearPaths.map((gp) => (
-                  <path
-                    key={gp.gearNum}
-                    d={gp.path}
-                    fill="none"
-                    stroke={s.color}
-                    strokeWidth={gp.rank < 4 ? '2.2' : '1.6'}
-                    strokeDasharray={gp.dasharray || undefined}
-                  />
+                  <g key={gp.gearNum}>
+                    <path
+                      d={gp.path}
+                      fill="none"
+                      stroke={s.color}
+                      strokeWidth={gp.rank < 4 ? '2.2' : '1.6'}
+                      strokeDasharray={gp.dasharray || undefined}
+                    />
+                    {gp.hitsRedline && (
+                      <circle
+                        cx={getX(gp.endSpeed)}
+                        cy={getY(gp.endRpm)}
+                        r="2.3"
+                        fill={s.color}
+                        stroke="#0B0D12"
+                        strokeWidth="0.9"
+                      />
+                    )}
+                  </g>
                 ))}
               </g>
             ))}
@@ -465,7 +551,7 @@ const RpmChart = ({
 
         {hoverData && hoverData.focused && (
           <div
-            className="pointer-events-none absolute z-20 bg-[#0B0D12]/95 border border-white/15 rounded-2xl px-3 py-2 shadow-2xl backdrop-blur-md min-w-[184px]"
+            className="pointer-events-none absolute z-20 bg-[#0B0D12]/95 border border-white/15 rounded-2xl px-3 py-2 shadow-2xl backdrop-blur-md min-w-[204px]"
             style={{
               left: `${hoverData.leftPct}%`,
               top: `${hoverData.topPct}%`,
@@ -510,7 +596,12 @@ const RpmChart = ({
                         {pt.setupLabel} • {pt.gearLabel}
                       </span>
                     </span>
-                    <span className="tabular-nums text-slate-200">{Math.round(pt.rpm)} RPM</span>
+                    <span className="tabular-nums text-slate-200">
+                      {Math.round(pt.rpm)} RPM
+                      {isMultiEngine && pt.crankLbFt !== null
+                        ? ` · ${Math.round(pt.crankLbFt)} lb-ft`
+                        : ''}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -520,14 +611,16 @@ const RpmChart = ({
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-        {scenarios.map((_, i) => (
-          <div key={i} className="flex items-center gap-1.5">
+        {setupSeries.map((s) => (
+          <div key={s.sIndex} className="flex items-center gap-1.5">
             <span
               className="w-2.5 h-2.5 rounded-full"
-              style={{ backgroundColor: SETUP_COLORS[i % SETUP_COLORS.length] }}
+              style={{ backgroundColor: s.color }}
             />
             <span className="text-xs font-medium text-slate-200">
-              Setup {String.fromCharCode(65 + i)}
+              {isMultiEngine
+                ? `${s.setupLabel} · ${s.setupCurve.shortLabel}`
+                : s.setupLabel}
             </span>
           </div>
         ))}
@@ -548,15 +641,23 @@ const RpmChart = ({
             <span className="text-xs text-slate-300">{formatOrdinal(gearNum)}</span>
           </div>
         ))}
-        <div className="h-3.5 w-px bg-white/15 mx-1" />
-        <div className="flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-sm bg-amber-400/35 border border-amber-400/60" />
-          <span className="text-xs text-amber-200/80">{torqueCurve.shortLabel} Torque</span>
-        </div>
+        {!isMultiEngine && (
+          <>
+            <div className="h-3.5 w-px bg-white/15 mx-1" />
+            <div className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-sm bg-amber-400/35 border border-amber-400/60" />
+              <span className="text-xs text-amber-200/80">
+                {singleTorqueCurve.shortLabel} Torque
+              </span>
+            </div>
+          </>
+        )}
       </div>
 
       <p className="mt-2 text-[11px] text-slate-400/80 text-center">
-        Emerald band: 1500–2500 RPM cruise sweet spot • Amber left silhouette: {torqueCurve.label}.
+        {isMultiEngine
+          ? 'Emerald band: 1500–2500 RPM cruise sweet spot • Proportional left silhouettes compare engine crank torque (dots cap lower redlines).'
+          : `Emerald band: 1500–2500 RPM cruise sweet spot • Amber left silhouette: ${singleTorqueCurve.label}.`}
       </p>
     </div>
   );

@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 import App from './App';
 import RpmChart from './components/RpmChart';
+import WheelTorqueChart from './components/WheelTorqueChart';
 import ResultsGrid from './components/ResultsGrid';
 import GearTable from './components/GearTable';
 import GuideDrawer from './components/GuideDrawer';
@@ -169,6 +170,129 @@ describe('Overland Dusk UI smoke & regression tests', () => {
     );
     expect(mixedGearTableHtml).toContain('3.8L V6 (JK)');
     expect(mixedGearTableHtml).toContain('6th');
+  });
+
+  it('renders segmented circular gear pill outlines for overlapping setups across 8-, 6-, and 4-speed transmissions', () => {
+    const d478 = {
+      ...jeepData.transmissions.find((t) => t.id === 'd478'),
+      tcaseLowRatio: 4.0,
+    };
+    const rle42 = {
+      ...jeepData.transmissions.find((t) => t.id === '42rle'),
+      tcaseLowRatio: 2.72,
+    };
+    const threeSetups = [
+      setupA,
+      {
+        title: 'Setup B',
+        config: { ...setupA.config, transmissionId: 'd478', transmission: d478, engineId: '3.6-v6' },
+      },
+      {
+        title: 'Setup C',
+        config: { ...setupA.config, platformId: 'jk', transmissionId: '42rle', transmission: rle42, engineId: '3.8-v6' },
+      },
+    ];
+
+    const checkSegments = (html) => {
+      const container = document.createElement('div');
+      container.innerHTML = html;
+      for (let g = 1; g <= 8; g++) {
+        const pill = container.querySelector(`[data-gear-pill="${g}"]`);
+        expect(pill).not.toBeNull();
+        const segGroup = pill.querySelector('[data-ring-segments]');
+        expect(segGroup).not.toBeNull();
+        const expected = g <= 4 ? '3' : g <= 6 ? '2' : '1';
+        expect(segGroup.getAttribute('data-ring-segments')).toBe(expected);
+        if (g <= 4) {
+          const strokes = Array.from(segGroup.querySelectorAll('circle')).map((c) =>
+            c.getAttribute('stroke')
+          );
+          expect(strokes).toEqual(['#D9F95B', '#38BDF8', '#FB7185']);
+        }
+      }
+    };
+
+    checkSegments(
+      renderToStaticMarkup(
+        <RpmChart transmission={transmission} scenarios={threeSetups} activeIndex={0} />
+      )
+    );
+    checkSegments(
+      renderToStaticMarkup(
+        <WheelTorqueChart transmission={transmission} scenarios={threeSetups} activeIndex={0} />
+      )
+    );
+  });
+
+  it('renders proportional multi-engine torque silhouettes in RpmChart', () => {
+    const pentastarSetup = {
+      title: 'Setup A',
+      config: { ...setupA.config, engineId: '3.6-v6' },
+    };
+    const dieselSetup = {
+      title: 'Setup B',
+      config: { ...setupA.config, engineId: '3.0-diesel' },
+    };
+
+    const html = renderToStaticMarkup(
+      <RpmChart transmission={transmission} scenarios={[pentastarSetup, dieselSetup]} activeIndex={0} />
+    );
+    expect(html).toContain('260 lb-ft peak');
+    expect(html).toContain('442 lb-ft peak');
+    expect(html).toContain('Setup A · 3.6L Pentastar');
+    expect(html).toContain('Setup B · 3.0L EcoDiesel');
+
+    const container = document.createElement('div');
+    container.innerHTML = html;
+    const sil = container.querySelector('[data-testid="torque-silhouette"]');
+    const circles = Array.from(sil.querySelectorAll('circle'));
+    const dieselPeakX = Number(circles[0].getAttribute('cx'));
+    const gasPeakX = Number(circles[1].getAttribute('cx'));
+    expect(dieselPeakX).toBeGreaterThan(gasPeakX);
+  });
+
+  it('supports Engine Dyno mode in WheelTorqueChart comparing multiple engines across RPM ticks', () => {
+    const pentastarSetup = {
+      title: 'Setup A',
+      config: { ...setupA.config, engineId: '3.6-v6' },
+    };
+    const dieselSetup = {
+      title: 'Setup B',
+      config: { ...setupA.config, engineId: '3.0-diesel' },
+    };
+
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(
+        <WheelTorqueChart
+          transmission={transmission}
+          scenarios={[pentastarSetup, dieselSetup]}
+          activeIndex={0}
+        />
+      );
+    });
+
+    const dynoBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent.trim() === 'Engine Dyno'
+    );
+    expect(dynoBtn).not.toBeUndefined();
+    act(() => {
+      dynoBtn.click();
+    });
+
+    expect(container.textContent).toContain('Crank torque (lb-ft) vs engine RPM.');
+    expect(container.textContent).toContain('260 lb-ft');
+    expect(container.textContent).toContain('442 lb-ft');
+    expect(container.textContent).toContain('1000');
+    expect(container.textContent).toContain('6000');
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
   });
 
   it('supports interactive compare flow, Gear Breakdown speed toggles, Guide drawer, mobile drawer, and chart hover tooltip', () => {

@@ -5,6 +5,7 @@ import {
   calcEffectiveRatio,
   calcSpeedForRpm,
 } from '../utils/gearMath';
+import { getEngineTorqueCurve } from '../data/jeepData';
 
 const SETUP_COLORS = ['#D9F95B', '#38BDF8', '#FB7185', '#FBBF24', '#C084FC'];
 
@@ -45,6 +46,7 @@ const ResultsGrid = ({ scenarios = [], activeIndex = 0, onSelect }) => {
 
     return {
       config: `${axleRatio.toFixed(2)} / ${actualTireDiameter}"`,
+      powertrain: `${getEngineTorqueCurve(s.config.engineId).shortLabel} • ${gearCount}-Spd`,
       gearCount,
       rpmPrev,
       rpmTop,
@@ -112,7 +114,10 @@ const ResultsGrid = ({ scenarios = [], activeIndex = 0, onSelect }) => {
               <td className="p-4 font-medium text-slate-300 whitespace-nowrap">Config</td>
               {data.map((d, i) => (
                 <td key={i} className={`${cellClass(i)} font-mono text-slate-100 whitespace-nowrap`}>
-                  {d.config}
+                  <div>{d.config}</div>
+                  <div className="text-[11px] text-slate-400 font-sans mt-0.5 whitespace-nowrap">
+                    {d.powertrain}
+                  </div>
                 </td>
               ))}
             </tr>

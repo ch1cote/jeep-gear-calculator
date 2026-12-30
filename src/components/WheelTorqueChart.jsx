@@ -4,11 +4,15 @@ import {
   calcWheelTorque,
   calcTractiveForce,
   calcWheelTorqueAtSpeed,
+  interpolateEngineTorque,
 } from '../utils/gearMath';
 import { DEFAULT_ENGINE_ID, getEngineTorqueCurve } from '../data/jeepData';
+import GearPillButton, { SETUP_COLORS, getMatchingSetupsForGear } from './GearPillButton';
 
-const SETUP_COLORS = ['#D9F95B', '#38BDF8', '#FB7185', '#FBBF24', '#C084FC'];
 const DASH_STYLES = ['', '8 4', '2 4', '8 3 2 3'];
+const DYNO_MIN_RPM = 1000;
+const DYNO_MAX_RPM = 6500;
+const DYNO_RPM_TICKS = [1000, 2000, 3000, 4000, 5000, 6000];
 
 const formatOrdinal = (n) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
 
@@ -30,14 +34,17 @@ const getGearPresets = (gearCount) => {
   return [
     { label: `Highway ${gearCount - 1}-${gearCount}`, gears: [gearCount - 1, gearCount] },
     { label: `Passing ${gearCount - 3}-${gearCount - 2}`, gears: [gearCount - 3, gearCount - 2] },
-    { label: `Low 1-${Math.min(4, gearCount - 2)}`, gears: Array.from({ length: Math.min(4, gearCount - 2) }, (_, i) => i + 1) },
+    {
+      label: `Low 1-${Math.min(4, gearCount - 2)}`,
+      gears: Array.from({ length: Math.min(4, gearCount - 2) }, (_, i) => i + 1),
+    },
     { label: 'All', gears: all },
   ];
 };
 
 const getNiceCeiling = (rawMax) => {
   if (!rawMax || rawMax <= 0) return 1000;
-  const steps = [600, 800, 1000, 1200, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 7500, 9000];
+  const steps = [300, 400, 500, 600, 800, 1000, 1200, 1500, 2000, 2500, 3000, 4000, 5000, 6000, 7500, 9000];
   return steps.find((s) => s >= rawMax * 1.06) || Math.ceil((rawMax * 1.1) / 1000) * 1000;
 };
 
@@ -53,7 +60,7 @@ const WheelTorqueChart = ({
     ...scenarios.map((s) => (s.config?.transmission || s.transmission)?.gears?.length || 0)
   );
   const [hoverState, setHoverState] = useState(null);
-  const [metricMode, setMetricMode] = useState('torque'); // 'torque' (lb-ft) | 'force' (lbs)
+  const [metricMode, setMetricMode] = useState('torque'); // 'torque' | 'force' | 'dyno'
   const [selectedGears, setSelectedGears] = useState(() =>
     getDefaultGears(maxGearCount, scenarios.length)
   );
@@ -66,6 +73,7 @@ const WheelTorqueChart = ({
 
   if (!transmission || !transmission.gears) return null;
 
+  const isDyno = metricMode === 'dyno';
   const padding = { top: 16, right: 18, bottom: 34, left: 52 };
   const width = 880;
   const height = 390;
@@ -77,12 +85,24 @@ const WheelTorqueChart = ({
 
   // Compute raw points per setup (using each setup's own engine curve) and dynamic Y ceiling
   let peakPlottedValue = 0;
+  const engineSeenCount = new Map();
+
   const rawSeries = scenarios.map((rawSetup, sIndex) => {
     const cfg = rawSetup.config || rawSetup;
     const trans = cfg.transmission || transmission;
     const setupCurve = getEngineTorqueCurve(cfg.engineId || engineId);
     const setupLabel = `Setup ${String.fromCharCode(65 + sIndex)}`;
     const color = SETUP_COLORS[sIndex % SETUP_COLORS.length];
+
+    const dupIdx = engineSeenCount.get(setupCurve.id) || 0;
+    engineSeenCount.set(setupCurve.id, dupIdx + 1);
+    const dynoDash = DASH_STYLES[dupIdx % DASH_STYLES.length] || '';
+
+    if (isDyno) {
+      setupCurve.points.forEach((pt) => {
+        if (pt.lbFt > peakPlottedValue) peakPlottedValue = pt.lbFt;
+      });
+    }
 
     const gearCurves = trans.gears
       .map((gear, i) => {
@@ -96,11 +116,18 @@ const WheelTorqueChart = ({
           const wheelLbFt = calcWheelTorque(pt.lbFt, gear.ratio, cfg.axleRatio);
           const tractiveLbs = calcTractiveForce(wheelLbFt, cfg.actualTireDiameter);
           const value = metricMode === 'force' ? tractiveLbs : wheelLbFt;
-          if (mph <= maxSpeed && value > peakPlottedValue) peakPlottedValue = value;
+          if (!isDyno && mph <= maxSpeed && value > peakPlottedValue) peakPlottedValue = value;
           return { mph, rpm: pt.rpm, value, isPeak: pt.rpm === setupCurve.peakRpm };
         });
 
-        return { gearNum, gearLabel: formatOrdinal(gearNum), ratio: gear.ratio, rank, dasharray, samples };
+        return {
+          gearNum,
+          gearLabel: formatOrdinal(gearNum),
+          ratio: gear.ratio,
+          rank,
+          dasharray,
+          samples,
+        };
       })
       .filter(Boolean);
 
@@ -109,14 +136,17 @@ const WheelTorqueChart = ({
       setupLabel,
       cfg,
       setupCurve,
+      dynoDash,
       color,
-      opacity: isAllSelected && scenarios.length > 1 && sIndex !== activeIndex ? 0.3 : 1,
+      opacity: !isDyno && isAllSelected && scenarios.length > 1 && sIndex !== activeIndex ? 0.3 : 1,
       gearCurves,
     };
   });
 
   const maxY = getNiceCeiling(peakPlottedValue);
   const getX = (speed) => padding.left + (speed / maxSpeed) * plotW;
+  const getDynoX = (rpm) =>
+    padding.left + ((rpm - DYNO_MIN_RPM) / (DYNO_MAX_RPM - DYNO_MIN_RPM)) * plotW;
   const getY = (val) => padding.top + plotH - (val / maxY) * plotH;
   const unitLabel = metricMode === 'force' ? 'lbs' : 'lb-ft';
 
@@ -125,62 +155,122 @@ const WheelTorqueChart = ({
     if (!rect.width || !rect.height) return;
     const svgX = ((e.clientX - rect.left) / rect.width) * width;
     const svgY = ((e.clientY - rect.top) / rect.height) * height;
-    if (svgX < padding.left || svgX > padding.left + plotW || svgY < padding.top || svgY > padding.top + plotH) {
+    if (
+      svgX < padding.left ||
+      svgX > padding.left + plotW ||
+      svgY < padding.top ||
+      svgY > padding.top + plotH
+    ) {
       setHoverState(null);
       return;
     }
-    const hoverMph = Math.max(0, Math.min(maxSpeed, Math.round(((svgX - padding.left) / plotW) * maxSpeed)));
-    setHoverState({ hoverMph, cursorY: svgY });
+    const frac = (svgX - padding.left) / plotW;
+    if (isDyno) {
+      const rawRpm = DYNO_MIN_RPM + frac * (DYNO_MAX_RPM - DYNO_MIN_RPM);
+      const hoverRpm = Math.max(
+        DYNO_MIN_RPM,
+        Math.min(DYNO_MAX_RPM, Math.round(rawRpm / 50) * 50)
+      );
+      setHoverState({ mode: 'dyno', hoverRpm, cursorY: svgY });
+    } else {
+      const hoverMph = Math.max(0, Math.min(maxSpeed, Math.round(frac * maxSpeed)));
+      setHoverState({ mode: 'speed', hoverMph, cursorY: svgY });
+    }
   };
 
   let hoverData = null;
   if (hoverState !== null) {
-    const { hoverMph, cursorY } = hoverState;
-    const hoverX = getX(hoverMph);
-    const activePts = [];
+    if (isDyno && hoverState.mode === 'dyno') {
+      const { hoverRpm, cursorY } = hoverState;
+      const hoverX = getDynoX(hoverRpm);
+      const activePts = [];
 
-    rawSeries.forEach((s) => {
-      s.gearCurves.forEach((gc) => {
-        const res = calcWheelTorqueAtSpeed(
-          hoverMph,
-          s.cfg.axleRatio,
-          gc.ratio,
-          s.cfg.actualTireDiameter,
-          s.setupCurve.points
-        );
-        if (!res) return;
-        const val = metricMode === 'force' ? res.tractiveLbs : res.wheelLbFt;
-        const y = getY(val);
+      rawSeries.forEach((s) => {
+        const lbFt = interpolateEngineTorque(hoverRpm, s.setupCurve.points);
+        if (lbFt === null) return;
+        const y = getY(lbFt);
         activePts.push({
-          key: `${s.sIndex}-${gc.gearNum}`,
+          key: `${s.sIndex}-dyno`,
           setupLabel: s.setupLabel,
-          gearLabel: gc.gearLabel,
+          gearLabel: s.setupCurve.shortLabel,
           color: s.color,
-          rpm: res.rpm,
-          wheelLbFt: res.wheelLbFt,
-          tractiveLbs: res.tractiveLbs,
-          val,
+          rpm: hoverRpm,
+          val: lbFt,
           y,
           dist: Math.abs(y - cursorY),
         });
       });
-    });
 
-    const sortedByDist = [...activePts].sort((a, b) => a.dist - b.dist);
-    const focused = sortedByDist[0] || null;
-    const others = activePts.filter((p) => !focused || p.key !== focused.key).sort((a, b) => b.val - a.val);
-    const anchorY = focused ? focused.y : cursorY;
+      const sortedByDist = [...activePts].sort((a, b) => a.dist - b.dist);
+      const focused = sortedByDist[0] || null;
+      const others = activePts
+        .filter((p) => !focused || p.key !== focused.key)
+        .sort((a, b) => b.val - a.val);
+      const anchorY = focused ? focused.y : cursorY;
 
-    hoverData = {
-      hoverMph,
-      hoverX,
-      leftPct: (hoverX / width) * 100,
-      topPct: Math.max(16, Math.min(82, (anchorY / height) * 100)),
-      flipLeft: hoverMph > 65,
-      focused,
-      others,
-      activePts,
-    };
+      hoverData = {
+        mode: 'dyno',
+        header: `${hoverRpm} RPM`,
+        hoverX,
+        leftPct: (hoverX / width) * 100,
+        topPct: Math.max(16, Math.min(82, (anchorY / height) * 100)),
+        flipLeft: hoverRpm > 4400,
+        focused,
+        others,
+        activePts,
+      };
+    } else if (!isDyno && hoverState.mode === 'speed') {
+      const { hoverMph, cursorY } = hoverState;
+      const hoverX = getX(hoverMph);
+      const activePts = [];
+
+      rawSeries.forEach((s) => {
+        s.gearCurves.forEach((gc) => {
+          const res = calcWheelTorqueAtSpeed(
+            hoverMph,
+            s.cfg.axleRatio,
+            gc.ratio,
+            s.cfg.actualTireDiameter,
+            s.setupCurve.points
+          );
+          if (!res) return;
+          const val = metricMode === 'force' ? res.tractiveLbs : res.wheelLbFt;
+          const y = getY(val);
+          activePts.push({
+            key: `${s.sIndex}-${gc.gearNum}`,
+            setupLabel: s.setupLabel,
+            gearLabel: gc.gearLabel,
+            color: s.color,
+            rpm: res.rpm,
+            engineLbFt: res.engineLbFt,
+            wheelLbFt: res.wheelLbFt,
+            tractiveLbs: res.tractiveLbs,
+            val,
+            y,
+            dist: Math.abs(y - cursorY),
+          });
+        });
+      });
+
+      const sortedByDist = [...activePts].sort((a, b) => a.dist - b.dist);
+      const focused = sortedByDist[0] || null;
+      const others = activePts
+        .filter((p) => !focused || p.key !== focused.key)
+        .sort((a, b) => b.val - a.val);
+      const anchorY = focused ? focused.y : cursorY;
+
+      hoverData = {
+        mode: 'speed',
+        header: `${hoverMph} MPH`,
+        hoverX,
+        leftPct: (hoverX / width) * 100,
+        topPct: Math.max(16, Math.min(82, (anchorY / height) * 100)),
+        flipLeft: hoverMph > 65,
+        focused,
+        others,
+        activePts,
+      };
+    }
   }
 
   const yTicks = [0, 0.25, 0.5, 0.75, 1].map((p) => Math.round(p * maxY));
@@ -188,76 +278,100 @@ const WheelTorqueChart = ({
   const uniqueCurves = Array.from(
     new Map(rawSeries.map((s) => [s.setupCurve.id, s.setupCurve])).values()
   );
+  const showEngineInLegend = uniqueCurves.length > 1 || isDyno;
 
   return (
     <div className="w-full flex flex-col items-center bg-transparent">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-3 w-full">
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
-          {getGearPresets(maxGearCount).map((preset) => {
-            const isActive =
-              selectedGears.length === preset.gears.length &&
-              selectedGears.every((g, i) => g === preset.gears[i]);
-            return (
-              <button
-                key={preset.label}
-                type="button"
-                onClick={() => setSelectedGears(preset.gears)}
-                className={`px-3 py-1 text-xs font-medium rounded-full transition-colors ${
-                  isActive
-                    ? 'bg-[#D9F95B] text-[#0B0D12] font-semibold'
-                    : 'bg-white/10 text-slate-300 hover:bg-white/20'
-                }`}
-              >
-                {preset.label}
-              </button>
-            );
-          })}
+          <div className={`flex flex-wrap items-center gap-1.5 transition-opacity ${isDyno ? 'opacity-35 pointer-events-none' : ''}`}>
+            {getGearPresets(maxGearCount).map((preset) => {
+              const isActive =
+                selectedGears.length === preset.gears.length &&
+                selectedGears.every((g, i) => g === preset.gears[i]);
+              return (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => setSelectedGears(preset.gears)}
+                  className={`px-3 py-1 text-xs font-medium rounded-full transition-colors ${
+                    isActive
+                      ? 'bg-[#D9F95B] text-[#0B0D12] font-semibold'
+                      : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
 
           <div className="inline-flex bg-black/25 border border-white/10 p-0.5 rounded-full text-[11px] ml-1">
             <button
               type="button"
-              onClick={() => setMetricMode('torque')}
+              onClick={() => {
+                setMetricMode('torque');
+                setHoverState(null);
+              }}
               className={`px-2.5 py-0.5 rounded-full transition-colors ${
-                metricMode === 'torque' ? 'bg-white/20 text-white font-semibold' : 'text-slate-400 hover:text-white'
+                metricMode === 'torque'
+                  ? 'bg-white/20 text-white font-semibold'
+                  : 'text-slate-400 hover:text-white'
               }`}
             >
               Wheel lb-ft
             </button>
             <button
               type="button"
-              onClick={() => setMetricMode('force')}
+              onClick={() => {
+                setMetricMode('force');
+                setHoverState(null);
+              }}
               className={`px-2.5 py-0.5 rounded-full transition-colors ${
-                metricMode === 'force' ? 'bg-white/20 text-white font-semibold' : 'text-slate-400 hover:text-white'
+                metricMode === 'force'
+                  ? 'bg-white/20 text-white font-semibold'
+                  : 'text-slate-400 hover:text-white'
               }`}
             >
               Road Thrust lbs
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMetricMode('dyno');
+                setHoverState(null);
+              }}
+              className={`px-2.5 py-0.5 rounded-full transition-colors ${
+                metricMode === 'dyno'
+                  ? 'bg-[#D9F95B] text-[#0B0D12] font-semibold'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              Engine Dyno
+            </button>
           </div>
         </div>
 
-        <div className="flex justify-center gap-1 flex-wrap">
+        <div className={`flex justify-center gap-1.5 flex-wrap transition-opacity ${isDyno ? 'opacity-35 pointer-events-none' : ''}`}>
           {Array.from({ length: maxGearCount }, (_, i) => {
             const gearNum = i + 1;
             const isSelected = selectedGears.includes(gearNum);
             return (
-              <button
+              <GearPillButton
                 key={gearNum}
-                type="button"
+                gearNum={gearNum}
+                isSelected={isSelected}
+                matchingSetups={getMatchingSetupsForGear(scenarios, transmission, gearNum)}
                 onClick={() => {
                   if (isSelected) {
-                    if (selectedGears.length > 1) setSelectedGears(selectedGears.filter((g) => g !== gearNum));
+                    if (selectedGears.length > 1) {
+                      setSelectedGears(selectedGears.filter((g) => g !== gearNum));
+                    }
                   } else {
                     setSelectedGears([...selectedGears, gearNum].sort((a, b) => a - b));
                   }
                 }}
-                className={`w-7 h-7 flex items-center justify-center text-xs font-bold rounded-full transition-colors ${
-                  isSelected
-                    ? 'bg-[#D9F95B] text-[#0B0D12]'
-                    : 'bg-white/10 text-slate-300 border border-white/15 hover:border-white/35'
-                }`}
-              >
-                {gearNum}
-              </button>
+              />
             );
           })}
         </div>
@@ -276,17 +390,29 @@ const WheelTorqueChart = ({
             </clipPath>
           </defs>
 
-          {[0, 0.25, 0.5, 0.75, 1].map((p) => (
-            <line
-              key={`v-${p}`}
-              x1={getX(p * maxSpeed)}
-              y1={padding.top}
-              x2={getX(p * maxSpeed)}
-              y2={padding.top + plotH}
-              stroke="rgba(255,255,255,0.08)"
-              strokeWidth="1"
-            />
-          ))}
+          {isDyno
+            ? DYNO_RPM_TICKS.map((rpm) => (
+                <line
+                  key={`dv-${rpm}`}
+                  x1={getDynoX(rpm)}
+                  y1={padding.top}
+                  x2={getDynoX(rpm)}
+                  y2={padding.top + plotH}
+                  stroke="rgba(255,255,255,0.08)"
+                  strokeWidth="1"
+                />
+              ))
+            : [0, 0.25, 0.5, 0.75, 1].map((p) => (
+                <line
+                  key={`v-${p}`}
+                  x1={getX(p * maxSpeed)}
+                  y1={padding.top}
+                  x2={getX(p * maxSpeed)}
+                  y2={padding.top + plotH}
+                  stroke="rgba(255,255,255,0.08)"
+                  strokeWidth="1"
+                />
+              ))}
           {yTicks.map((t) => (
             <line
               key={`h-${t}`}
@@ -300,35 +426,87 @@ const WheelTorqueChart = ({
           ))}
 
           <g clipPath="url(#torque-plot-clip)">
-            {rawSeries.map((s) => (
-              <g key={s.sIndex} style={{ opacity: s.opacity }}>
-                {s.gearCurves.map((gc) => {
-                  const d = `M ${gc.samples.map((pt) => `${getX(pt.mph)},${getY(pt.value)}`).join(' L ')}`;
-                  const peakSample = gc.samples.find((pt) => pt.isPeak);
+            {isDyno
+              ? rawSeries.map((s) => {
+                  const pts = s.setupCurve.points;
+                  const d = `M ${pts
+                    .map((pt) => `${getDynoX(pt.rpm)},${getY(pt.lbFt)}`)
+                    .join(' L ')}`;
+                  const peakPt =
+                    pts.find((pt) => pt.rpm === s.setupCurve.peakRpm) ||
+                    pts.reduce((best, p) => (p.lbFt > best.lbFt ? p : best), pts[0]);
+                  const peakX = getDynoX(peakPt.rpm);
+                  const peakY = getY(peakPt.lbFt);
                   return (
-                    <g key={gc.gearNum}>
+                    <g key={s.sIndex}>
                       <path
                         d={d}
                         fill="none"
                         stroke={s.color}
-                        strokeWidth={gc.rank < 4 ? '2.2' : '1.6'}
-                        strokeDasharray={gc.dasharray || undefined}
+                        strokeWidth="2.6"
+                        strokeDasharray={s.dynoDash || undefined}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
                       />
-                      {peakSample && peakSample.mph <= maxSpeed && (
-                        <circle
-                          cx={getX(peakSample.mph)}
-                          cy={getY(peakSample.value)}
-                          r="2.6"
-                          fill={s.color}
-                          stroke="#0B0D12"
-                          strokeWidth="1"
-                        />
-                      )}
+                      <circle
+                        cx={peakX}
+                        cy={peakY}
+                        r="6.5"
+                        fill={s.color}
+                        fillOpacity="0.22"
+                      />
+                      <circle
+                        cx={peakX}
+                        cy={peakY}
+                        r="3.4"
+                        fill={s.color}
+                        stroke="#0B0D12"
+                        strokeWidth="1.2"
+                      />
+                      <text
+                        x={peakX}
+                        y={peakY - 10}
+                        textAnchor={peakPt.rpm > 4500 ? 'end' : 'middle'}
+                        fontSize="10.5"
+                        fontWeight="600"
+                        fill={s.color}
+                      >
+                        {s.setupCurve.peakLbFt} lb-ft
+                      </text>
                     </g>
                   );
-                })}
-              </g>
-            ))}
+                })
+              : rawSeries.map((s) => (
+                  <g key={s.sIndex} style={{ opacity: s.opacity }}>
+                    {s.gearCurves.map((gc) => {
+                      const d = `M ${gc.samples
+                        .map((pt) => `${getX(pt.mph)},${getY(pt.value)}`)
+                        .join(' L ')}`;
+                      const peakSample = gc.samples.find((pt) => pt.isPeak);
+                      return (
+                        <g key={gc.gearNum}>
+                          <path
+                            d={d}
+                            fill="none"
+                            stroke={s.color}
+                            strokeWidth={gc.rank < 4 ? '2.2' : '1.6'}
+                            strokeDasharray={gc.dasharray || undefined}
+                          />
+                          {peakSample && peakSample.mph <= maxSpeed && (
+                            <circle
+                              cx={getX(peakSample.mph)}
+                              cy={getY(peakSample.value)}
+                              r="2.6"
+                              fill={s.color}
+                              stroke="#0B0D12"
+                              strokeWidth="1"
+                            />
+                          )}
+                        </g>
+                      );
+                    })}
+                  </g>
+                ))}
           </g>
 
           <line
@@ -348,18 +526,31 @@ const WheelTorqueChart = ({
             strokeWidth="1.5"
           />
 
-          {[0, 25, 50, 75, 100].map((s) => (
-            <text
-              key={s}
-              x={getX(s)}
-              y={padding.top + plotH + 22}
-              textAnchor="middle"
-              fontSize="11.5"
-              fill="rgba(226,232,240,0.65)"
-            >
-              {s}
-            </text>
-          ))}
+          {isDyno
+            ? DYNO_RPM_TICKS.map((rpm) => (
+                <text
+                  key={rpm}
+                  x={getDynoX(rpm)}
+                  y={padding.top + plotH + 22}
+                  textAnchor="middle"
+                  fontSize="11.5"
+                  fill="rgba(226,232,240,0.65)"
+                >
+                  {rpm}
+                </text>
+              ))
+            : [0, 25, 50, 75, 100].map((s) => (
+                <text
+                  key={s}
+                  x={getX(s)}
+                  y={padding.top + plotH + 22}
+                  textAnchor="middle"
+                  fontSize="11.5"
+                  fill="rgba(226,232,240,0.65)"
+                >
+                  {s}
+                </text>
+              ))}
 
           {yTicks.map((t) => (
             <text
@@ -434,7 +625,7 @@ const WheelTorqueChart = ({
 
         {hoverData && (
           <div
-            className="pointer-events-none absolute z-20 bg-[#0B0D12]/95 border border-white/15 rounded-2xl px-3 py-2 shadow-2xl backdrop-blur-md min-w-[196px]"
+            className="pointer-events-none absolute z-20 bg-[#0B0D12]/95 border border-white/15 rounded-2xl px-3 py-2 shadow-2xl backdrop-blur-md min-w-[204px]"
             style={{
               left: `${hoverData.leftPct}%`,
               top: `${hoverData.topPct}%`,
@@ -444,7 +635,7 @@ const WheelTorqueChart = ({
             }}
           >
             <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1 tabular-nums">
-              {hoverData.hoverMph} MPH
+              {hoverData.header}
             </div>
             {hoverData.focused ? (
               <>
@@ -462,12 +653,15 @@ const WheelTorqueChart = ({
                     {Math.round(hoverData.focused.val)} {unitLabel}
                   </span>
                 </div>
-                <div className="text-[11px] text-slate-400 tabular-nums pl-4">
-                  {Math.round(hoverData.focused.rpm)} RPM •{' '}
-                  {metricMode === 'force'
-                    ? `${Math.round(hoverData.focused.wheelLbFt)} lb-ft hub`
-                    : `${Math.round(hoverData.focused.tractiveLbs)} lbs thrust`}
-                </div>
+                {hoverData.mode === 'speed' && (
+                  <div className="text-[11px] text-slate-400 tabular-nums pl-4">
+                    {Math.round(hoverData.focused.rpm)} RPM •{' '}
+                    {Math.round(hoverData.focused.engineLbFt)} lb-ft crank •{' '}
+                    {metricMode === 'force'
+                      ? `${Math.round(hoverData.focused.wheelLbFt)} lb-ft hub`
+                      : `${Math.round(hoverData.focused.tractiveLbs)} lbs thrust`}
+                  </div>
+                )}
                 {hoverData.others.length > 0 && (
                   <div className="mt-1 pt-1 border-t border-white/10 space-y-0.5">
                     {hoverData.others.map((pt) => (
@@ -500,41 +694,47 @@ const WheelTorqueChart = ({
       </div>
 
       <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-        {scenarios.map((_, i) => (
-          <div key={i} className="flex items-center gap-1.5">
+        {rawSeries.map((s) => (
+          <div key={s.sIndex} className="flex items-center gap-1.5">
             <span
               className="w-2.5 h-2.5 rounded-full"
-              style={{ backgroundColor: SETUP_COLORS[i % SETUP_COLORS.length] }}
+              style={{ backgroundColor: s.color }}
             />
             <span className="text-xs font-medium text-slate-200">
-              Setup {String.fromCharCode(65 + i)}
+              {showEngineInLegend
+                ? `${s.setupLabel} · ${s.setupCurve.shortLabel}`
+                : s.setupLabel}
             </span>
           </div>
         ))}
-        {legendRanks.length > 0 && <div className="h-3.5 w-px bg-white/15 mx-1" />}
-        {legendRanks.map((gearNum, rankIdx) => (
-          <div key={gearNum} className="flex items-center gap-1.5">
-            <svg width="24" height="4" aria-hidden="true">
-              <line
-                x1="0"
-                y1="2"
-                x2="24"
-                y2="2"
-                stroke="rgba(226,232,240,0.75)"
-                strokeWidth="2"
-                strokeDasharray={DASH_STYLES[rankIdx] || undefined}
-              />
-            </svg>
-            <span className="text-xs text-slate-300">{formatOrdinal(gearNum)}</span>
-          </div>
-        ))}
+        {!isDyno && legendRanks.length > 0 && (
+          <>
+            <div className="h-3.5 w-px bg-white/15 mx-1" />
+            {legendRanks.map((gearNum, rankIdx) => (
+              <div key={gearNum} className="flex items-center gap-1.5">
+                <svg width="24" height="4" aria-hidden="true">
+                  <line
+                    x1="0"
+                    y1="2"
+                    x2="24"
+                    y2="2"
+                    stroke="rgba(226,232,240,0.75)"
+                    strokeWidth="2"
+                    strokeDasharray={DASH_STYLES[rankIdx] || undefined}
+                  />
+                </svg>
+                <span className="text-xs text-slate-300">{formatOrdinal(gearNum)}</span>
+              </div>
+            ))}
+          </>
+        )}
       </div>
 
       <p className="mt-2 text-[11px] text-slate-400/80 text-center">
         {uniqueCurves
           .map((c) => `${c.label} (${c.peakLbFt} lb-ft @ ${c.peakRpm} RPM)`)
           .join(' vs ')}{' '}
-        • Dots mark gear peak torque.
+        • {isDyno ? 'Crank torque (lb-ft) vs engine RPM.' : 'Dots mark gear peak torque.'}
       </p>
     </div>
   );
