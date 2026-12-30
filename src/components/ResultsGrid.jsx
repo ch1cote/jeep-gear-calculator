@@ -6,6 +6,7 @@ import {
   calcSpeedForRpm,
 } from '../utils/gearMath';
 import { getEngineTorqueCurve } from '../data/jeepData';
+import useStickyTableHeader from '../hooks/useStickyTableHeader';
 
 const SETUP_COLORS = ['#D9F95B', '#38BDF8', '#FB7185', '#FBBF24', '#C084FC'];
 
@@ -18,6 +19,9 @@ const formatOrdinal = (n) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd
 
 const ResultsGrid = ({ scenarios = [], activeIndex = 0, onSelect }) => {
   const validScenarios = scenarios.filter((s) => s && s.config && s.config.transmission);
+  const { wrapperRef, tableRef, theadRef, needsScrollX, isStuck } = useStickyTableHeader([
+    validScenarios.length,
+  ]);
   if (validScenarios.length === 0) return null;
 
   const data = validScenarios.map((s) => {
@@ -69,16 +73,30 @@ const ResultsGrid = ({ scenarios = [], activeIndex = 0, onSelect }) => {
     return current - base;
   };
 
-  const cellClass = (idx) =>
-    `p-4 align-top tabular-nums ${idx === activeIndex ? 'bg-white/[0.04]' : ''}`;
+  const cellClass = (idx, withBorder = true) =>
+    `p-4 align-top tabular-nums ${withBorder ? 'border-b border-white/5 ' : ''}${
+      idx === activeIndex ? 'bg-white/[0.04]' : ''
+    }`;
 
   return (
-    <section className="surface-obsidian rounded-none sm:rounded-3xl border-x-0 sm:border-x overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="border-b border-white/10">
-              <th className="p-4 text-xs font-semibold uppercase tracking-wider text-slate-400">
+    <section
+      className={`surface-obsidian rounded-none sm:rounded-3xl border-x-0 sm:border-x ${
+        needsScrollX ? '' : 'overflow-clip'
+      }`}
+    >
+      <div
+        ref={wrapperRef}
+        className={`${needsScrollX ? 'overflow-x-auto' : 'overflow-clip'} sm:rounded-3xl`}
+      >
+        <table ref={tableRef} className="w-full text-left border-separate border-spacing-0">
+          <thead
+            ref={theadRef}
+            className={`sticky top-0 z-20 transition-shadow ${
+              isStuck ? 'shadow-[0_8px_20px_rgba(0,0,0,0.55)]' : ''
+            }`}
+          >
+            <tr>
+              <th className="sticky top-0 z-20 bg-[#10121A] border-b border-white/15 p-4 text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Metric
               </th>
               {validScenarios.map((_, index) => {
@@ -88,10 +106,10 @@ const ResultsGrid = ({ scenarios = [], activeIndex = 0, onSelect }) => {
                   <th
                     key={index}
                     onClick={() => onSelect && onSelect(index)}
-                    className={`p-4 text-sm font-bold uppercase tracking-wide cursor-pointer transition-colors relative select-none ${
+                    className={`sticky top-0 z-20 border-b border-white/15 p-4 text-sm font-bold uppercase tracking-wide cursor-pointer transition-colors relative select-none ${
                       isActive
-                        ? 'bg-white/[0.04] text-white'
-                        : 'text-slate-300 hover:text-white hover:bg-white/[0.02]'
+                        ? 'bg-[#171A26] text-white'
+                        : 'bg-[#10121A] text-slate-300 hover:text-white hover:bg-[#141722]'
                     }`}
                   >
                     {isActive && (
@@ -109,9 +127,11 @@ const ResultsGrid = ({ scenarios = [], activeIndex = 0, onSelect }) => {
               })}
             </tr>
           </thead>
-          <tbody className="text-sm divide-y divide-white/5">
+          <tbody className="text-sm">
             <tr>
-              <td className="p-4 font-medium text-slate-300 whitespace-nowrap">Config</td>
+              <td className="p-4 font-medium text-slate-300 whitespace-nowrap border-b border-white/5">
+                Config
+              </td>
               {data.map((d, i) => (
                 <td key={i} className={`${cellClass(i)} font-mono text-slate-100 whitespace-nowrap`}>
                   <div>{d.config}</div>
@@ -123,7 +143,7 @@ const ResultsGrid = ({ scenarios = [], activeIndex = 0, onSelect }) => {
             </tr>
 
             <tr>
-              <td className="p-4 font-medium text-slate-300 whitespace-nowrap">
+              <td className="p-4 font-medium text-slate-300 whitespace-nowrap border-b border-white/5">
                 {highwayRowLabel}
               </td>
               {data.map((d, i) => {
@@ -149,7 +169,9 @@ const ResultsGrid = ({ scenarios = [], activeIndex = 0, onSelect }) => {
             </tr>
 
             <tr>
-              <td className="p-4 font-medium text-slate-300 whitespace-nowrap">Effective Ratio</td>
+              <td className="p-4 font-medium text-slate-300 whitespace-nowrap border-b border-white/5">
+                Effective Ratio
+              </td>
               {data.map((d, i) => {
                 const delta = getDelta(d.effectiveRatio, baseline.effectiveRatio);
                 return (
@@ -170,7 +192,9 @@ const ResultsGrid = ({ scenarios = [], activeIndex = 0, onSelect }) => {
             </tr>
 
             <tr>
-              <td className="p-4 font-medium text-slate-300 whitespace-nowrap">Crawl Ratio</td>
+              <td className="p-4 font-medium text-slate-300 whitespace-nowrap border-b border-white/5">
+                Crawl Ratio
+              </td>
               {data.map((d, i) => {
                 const delta = getDelta(d.crawlRatio, baseline.crawlRatio);
                 return (
@@ -197,7 +221,7 @@ const ResultsGrid = ({ scenarios = [], activeIndex = 0, onSelect }) => {
               {data.map((d, i) => {
                 const delta = getDelta(d.crawlSpeedAt1000Rpm, baseline.crawlSpeedAt1000Rpm);
                 return (
-                  <td key={i} className={cellClass(i)}>
+                  <td key={i} className={cellClass(i, false)}>
                     <div className="flex flex-col gap-1">
                       <span className="text-slate-100 font-mono whitespace-nowrap">
                         {d.crawlSpeedAt1000Rpm.toFixed(2)} MPH

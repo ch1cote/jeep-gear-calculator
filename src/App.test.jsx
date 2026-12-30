@@ -312,6 +312,69 @@ describe('Overland Dusk UI smoke & regression tests', () => {
     container.remove();
   });
 
+  it('makes GearTable and ResultsGrid headers sticky on window scroll with horizontal-overflow fallback clamping', () => {
+    const gearHtml = renderToStaticMarkup(
+      <GearTable scenarios={[setupA, setupB]} activeIndex={0} />
+    );
+    expect(gearHtml).toContain('sticky top-0');
+    expect(gearHtml).toContain('border-separate border-spacing-0');
+    expect(gearHtml).toContain('overflow-clip');
+    expect(gearHtml).not.toContain('overflow-hidden');
+
+    const resultsHtml = renderToStaticMarkup(
+      <ResultsGrid scenarios={[setupA, setupB]} activeIndex={0} />
+    );
+    expect(resultsHtml).toContain('sticky top-0');
+    expect(resultsHtml).toContain('border-separate border-spacing-0');
+    expect(resultsHtml).toContain('overflow-clip');
+    expect(resultsHtml).not.toContain('overflow-hidden');
+
+    // Test horizontal-overflow scroll translation & bottom-edge clamping
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(<GearTable scenarios={[setupA, setupB]} activeIndex={0} />);
+    });
+
+    const table = container.querySelector('table');
+    const wrapper = table.parentElement;
+    const thead = table.querySelector('thead');
+
+    Object.defineProperty(wrapper, 'clientWidth', { configurable: true, value: 320 });
+    Object.defineProperty(table, 'scrollWidth', { configurable: true, value: 640 });
+    Object.defineProperty(thead, 'offsetHeight', { configurable: true, value: 50 });
+
+    let rect = { top: -120, bottom: 280, height: 400 };
+    table.getBoundingClientRect = () => rect;
+
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+      window.dispatchEvent(new Event('scroll'));
+    });
+    expect(thead.style.transform).toBe('translate3d(0, 120px, 0)');
+
+    // Past the bottom of the table: clamped at height - theadHeight (400 - 50 = 350)
+    rect = { top: -380, bottom: 20, height: 400 };
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+    expect(thead.style.transform).toBe('translate3d(0, 350px, 0)');
+
+    // Above the table again: cleared
+    rect = { top: 80, bottom: 480, height: 400 };
+    act(() => {
+      window.dispatchEvent(new Event('scroll'));
+    });
+    expect(thead.style.transform).toBe('');
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
   it('supports interactive compare flow, Gear Breakdown speed toggles, Guide drawer, mobile drawer, and chart hover tooltip', () => {
     const container = document.createElement('div');
     document.body.appendChild(container);

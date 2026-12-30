@@ -6,6 +6,7 @@ import {
   getTransmissionRpmProfile,
 } from '../utils/gearMath';
 import { getEngineTorqueCurve } from '../data/jeepData';
+import useStickyTableHeader from '../hooks/useStickyTableHeader';
 
 const SETUP_COLORS = ['#D9F95B', '#38BDF8', '#FB7185', '#FBBF24', '#C084FC'];
 const CRUISE_SPEEDS = [55, 65, 70, 75, 80];
@@ -32,10 +33,18 @@ const GearTable = ({ scenarios = [], activeIndex = 0, defaultCruiseMph = 70 }) =
     })
     .filter(Boolean);
 
+  const maxGearCount =
+    normalized.length > 0
+      ? Math.max(...normalized.map((n) => n.cfg.transmission.gears.length))
+      : 0;
+  const { wrapperRef, tableRef, theadRef, needsScrollX, isStuck } = useStickyTableHeader([
+    normalized.length,
+    maxGearCount,
+  ]);
+
   if (normalized.length === 0) return null;
 
   const baseSetup = normalized[0].cfg;
-  const maxGearCount = Math.max(...normalized.map((n) => n.cfg.transmission.gears.length));
   const hasMixedTrans = new Set(normalized.map((n) => n.cfg.transmissionId)).size > 1;
 
   return (
@@ -67,17 +76,33 @@ const GearTable = ({ scenarios = [], activeIndex = 0, defaultCruiseMph = 70 }) =
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl sm:rounded-2xl border border-white/10 bg-[#0B0D12]/45">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-slate-400">
-              <th className="py-3 px-3.5 font-semibold">Gear</th>
-              <th className="py-3 px-3 font-semibold">Ratio</th>
+      <div
+        ref={wrapperRef}
+        className={`${
+          needsScrollX ? 'overflow-x-auto' : 'overflow-clip'
+        } rounded-xl sm:rounded-2xl border border-white/10 bg-[#0B0D12]/45`}
+      >
+        <table ref={tableRef} className="w-full text-left border-separate border-spacing-0">
+          <thead
+            ref={theadRef}
+            className={`sticky top-0 z-20 transition-shadow ${
+              isStuck ? 'shadow-[0_8px_20px_rgba(0,0,0,0.55)]' : ''
+            }`}
+          >
+            <tr className="text-xs uppercase tracking-wider text-slate-400">
+              <th className="sticky top-0 z-20 bg-[#121522] border-b border-white/15 py-3 px-3.5 font-semibold">
+                Gear
+              </th>
+              <th className="sticky top-0 z-20 bg-[#121522] border-b border-white/15 py-3 px-3 font-semibold">
+                Ratio
+              </th>
               {normalized.map((item, idx) => (
                 <th
                   key={idx}
-                  className={`py-3 px-3.5 font-semibold ${
-                    idx === activeIndex ? 'bg-white/[0.04] text-white' : 'text-slate-200'
+                  className={`sticky top-0 z-20 border-b border-white/15 py-3 px-3.5 font-semibold ${
+                    idx === activeIndex
+                      ? 'bg-[#1A1E30] text-white'
+                      : 'bg-[#121522] text-slate-200'
                   }`}
                 >
                   <div className="inline-flex items-center gap-1.5">
@@ -96,7 +121,7 @@ const GearTable = ({ scenarios = [], activeIndex = 0, defaultCruiseMph = 70 }) =
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/10 text-sm">
+          <tbody className="text-sm">
             {Array.from({ length: maxGearCount }, (_, gIdx) => {
               const baseGear = baseSetup.transmission.gears[gIdx] || null;
               const baseProfile = getTransmissionRpmProfile(
@@ -117,10 +142,10 @@ const GearTable = ({ scenarios = [], activeIndex = 0, defaultCruiseMph = 70 }) =
 
               return (
                 <tr key={gIdx}>
-                  <td className="py-3 px-3.5 font-semibold text-slate-200 whitespace-nowrap">
+                  <td className="py-3 px-3.5 font-semibold text-slate-200 whitespace-nowrap border-b border-white/10">
                     {formatOrdinal(gIdx + 1)}
                   </td>
-                  <td className="py-3 px-3 font-mono text-xs text-slate-400 tabular-nums whitespace-nowrap align-top">
+                  <td className="py-3 px-3 font-mono text-xs text-slate-400 tabular-nums whitespace-nowrap align-top border-b border-white/10">
                     {normalized.length === 1 ? (
                       <span>{baseGear ? baseGear.ratio.toFixed(2) : '—'}</span>
                     ) : (
@@ -150,7 +175,7 @@ const GearTable = ({ scenarios = [], activeIndex = 0, defaultCruiseMph = 70 }) =
                       return (
                         <td
                           key={sIdx}
-                          className={`py-3 px-3.5 font-mono text-slate-600 whitespace-nowrap ${
+                          className={`py-3 px-3.5 font-mono text-slate-600 whitespace-nowrap border-b border-white/10 ${
                             sIdx === activeIndex ? 'bg-white/[0.03]' : ''
                           }`}
                         >
@@ -179,7 +204,7 @@ const GearTable = ({ scenarios = [], activeIndex = 0, defaultCruiseMph = 70 }) =
                     return (
                       <td
                         key={sIdx}
-                        className={`py-3 px-3.5 tabular-nums whitespace-nowrap ${
+                        className={`py-3 px-3.5 tabular-nums whitespace-nowrap border-b border-white/10 ${
                           isCruiseBand
                             ? 'bg-emerald-500/15 text-emerald-300'
                             : sIdx === activeIndex
