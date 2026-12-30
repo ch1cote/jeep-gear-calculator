@@ -12,7 +12,11 @@ import {
   calcTractiveForce,
   calcWheelTorqueAtSpeed,
 } from "./gearMath";
-import { ENGINE_TORQUE_CURVES, getEnginesForPlatform } from "../data/jeepData";
+import {
+  ENGINE_TORQUE_CURVES,
+  getEnginesForPlatform,
+  getTransmissionsFor,
+} from "../data/jeepData";
 
 const jtRubicon8Sp = {
   transmission: {
@@ -153,5 +157,22 @@ describe("gearMath", () => {
       shiftHigh: 3000,
       redline: 4600,
     });
+  });
+
+  it("maps JK models, 3.8L V6, and JT/JL/JK manual & auto transmissions accurately", () => {
+    const jkEngines = getEnginesForPlatform("jk").map((e) => e.id);
+    expect(jkEngines).toEqual(["3.6-v6", "3.8-v6"]);
+
+    expect(getTransmissionsFor("jt", "3.6-v6").map((t) => t.id)).toEqual(["850re", "d478"]);
+    expect(getTransmissionsFor("jl", "3.6-v6").map((t) => t.id)).toEqual(["850re", "d478"]);
+    expect(getTransmissionsFor("jl", "2.0-t").map((t) => t.id)).toEqual(["850re"]);
+    expect(getTransmissionsFor("jt", "3.0-diesel").map((t) => t.id)).toEqual(["850re"]);
+    expect(getTransmissionsFor("jk", "3.6-v6").map((t) => t.id)).toEqual(["w5a580", "nsg370"]);
+    expect(getTransmissionsFor("jk", "3.8-v6").map((t) => t.id)).toEqual(["nsg370", "42rle"]);
+
+    const jk38Pts = ENGINE_TORQUE_CURVES["3.8-v6"].points;
+    expect(interpolateEngineTorque(4000, jk38Pts)).toBe(237);
+    expect(interpolateEngineTorque(5800, jk38Pts)).toBeNull();
+    expect(getTransmissionRpmProfile("42rle", "3.8-v6").redline).toBe(5600);
   });
 });

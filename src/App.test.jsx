@@ -121,6 +121,56 @@ describe('Overland Dusk UI smoke & regression tests', () => {
     expect(dieselRpmHtml).toContain('3.0L EcoDiesel');
   });
 
+  it('renders 6-speed manual (D478) and JK 4-speed auto (42RLE) with dynamic presets and top-2 highway labels', () => {
+    const d478 = {
+      ...jeepData.transmissions.find((t) => t.id === 'd478'),
+      tcaseLowRatio: 4.0,
+    };
+    const rle42 = {
+      ...jeepData.transmissions.find((t) => t.id === '42rle'),
+      tcaseLowRatio: 2.72,
+    };
+
+    const manualSetup = {
+      title: 'Setup A',
+      config: { ...setupA.config, transmissionId: 'd478', transmission: d478, axleRatio: 4.1 },
+    };
+    const jk4SpSetup = {
+      title: 'Setup B',
+      config: {
+        ...setupA.config,
+        platformId: 'jk',
+        trimId: 'jk-sport',
+        engineId: '3.8-v6',
+        transmissionId: '42rle',
+        transmission: rle42,
+        axleRatio: 3.73,
+      },
+    };
+
+    const manualRpmHtml = renderToStaticMarkup(
+      <RpmChart transmission={d478} scenarios={[manualSetup]} activeIndex={0} />
+    );
+    expect(manualRpmHtml).toContain('Highway 5-6');
+    expect(manualRpmHtml).toContain('Passing 3-4');
+
+    const manualResultsHtml = renderToStaticMarkup(
+      <ResultsGrid scenarios={[manualSetup]} activeIndex={0} />
+    );
+    expect(manualResultsHtml).toContain('70 MPH (5th / 6th)');
+
+    const mixedResultsHtml = renderToStaticMarkup(
+      <ResultsGrid scenarios={[manualSetup, jk4SpSetup]} activeIndex={0} />
+    );
+    expect(mixedResultsHtml).toContain('70 MPH (Top 2 Gears)');
+
+    const mixedGearTableHtml = renderToStaticMarkup(
+      <GearTable scenarios={[manualSetup, jk4SpSetup]} activeIndex={0} />
+    );
+    expect(mixedGearTableHtml).toContain('3.8L V6 (JK)');
+    expect(mixedGearTableHtml).toContain('6th');
+  });
+
   it('supports interactive compare flow, Gear Breakdown speed toggles, Guide drawer, mobile drawer, and chart hover tooltip', () => {
     const container = document.createElement('div');
     document.body.appendChild(container);

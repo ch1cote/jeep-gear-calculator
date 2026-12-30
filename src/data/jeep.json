@@ -62,45 +62,103 @@
           "tcaseId": "rock-trac"
         }
       ]
+    },
+    {
+      "id": "jk",
+      "name": "Jeep Wrangler (JK)",
+      "years": "2007–2018",
+      "trims": [
+        {
+          "id": "jk-sport",
+          "name": "Sport / X",
+          "stockTire": 30.5,
+          "stockAxle": 3.21,
+          "tcaseId": "command-trac"
+        },
+        {
+          "id": "jk-sahara",
+          "name": "Sahara",
+          "stockTire": 32.1,
+          "stockAxle": 3.73,
+          "tcaseId": "command-trac"
+        },
+        {
+          "id": "jk-rubicon",
+          "name": "Rubicon",
+          "stockTire": 32.1,
+          "stockAxle": 4.10,
+          "tcaseId": "rock-trac"
+        }
+      ]
     }
   ],
   "transmissions": [
     {
       "id": "850re",
       "name": "8-Speed Automatic (850RE / 8HP75)",
+      "platforms": ["jt", "jl"],
       "gears": [
-        {
-          "gear": "1st",
-          "ratio": 4.71
-        },
-        {
-          "gear": "2nd",
-          "ratio": 3.14
-        },
-        {
-          "gear": "3rd",
-          "ratio": 2.11
-        },
-        {
-          "gear": "4th",
-          "ratio": 1.67
-        },
-        {
-          "gear": "5th",
-          "ratio": 1.28
-        },
-        {
-          "gear": "6th",
-          "ratio": 1.00
-        },
-        {
-          "gear": "7th",
-          "ratio": 0.84
-        },
-        {
-          "gear": "8th",
-          "ratio": 0.67
-        }
+        { "gear": "1st", "ratio": 4.71 },
+        { "gear": "2nd", "ratio": 3.14 },
+        { "gear": "3rd", "ratio": 2.11 },
+        { "gear": "4th", "ratio": 1.67 },
+        { "gear": "5th", "ratio": 1.28 },
+        { "gear": "6th", "ratio": 1.00 },
+        { "gear": "7th", "ratio": 0.84 },
+        { "gear": "8th", "ratio": 0.67 }
+      ]
+    },
+    {
+      "id": "d478",
+      "name": "6-Speed Manual (D478 / AL6)",
+      "platforms": ["jt", "jl"],
+      "engines": ["3.6-v6"],
+      "gears": [
+        { "gear": "1st", "ratio": 5.13 },
+        { "gear": "2nd", "ratio": 2.63 },
+        { "gear": "3rd", "ratio": 1.53 },
+        { "gear": "4th", "ratio": 1.00 },
+        { "gear": "5th", "ratio": 0.81 },
+        { "gear": "6th", "ratio": 0.72 }
+      ]
+    },
+    {
+      "id": "w5a580",
+      "name": "5-Speed Automatic (W5A580 / NAG1)",
+      "platforms": ["jk"],
+      "engines": ["3.6-v6"],
+      "gears": [
+        { "gear": "1st", "ratio": 3.59 },
+        { "gear": "2nd", "ratio": 2.19 },
+        { "gear": "3rd", "ratio": 1.41 },
+        { "gear": "4th", "ratio": 1.00 },
+        { "gear": "5th", "ratio": 0.83 }
+      ]
+    },
+    {
+      "id": "nsg370",
+      "name": "6-Speed Manual (NSG370)",
+      "platforms": ["jk"],
+      "engines": ["3.6-v6", "3.8-v6"],
+      "gears": [
+        { "gear": "1st", "ratio": 4.46 },
+        { "gear": "2nd", "ratio": 2.61 },
+        { "gear": "3rd", "ratio": 1.72 },
+        { "gear": "4th", "ratio": 1.25 },
+        { "gear": "5th", "ratio": 1.00 },
+        { "gear": "6th", "ratio": 0.84 }
+      ]
+    },
+    {
+      "id": "42rle",
+      "name": "4-Speed Automatic (42RLE)",
+      "platforms": ["jk"],
+      "engines": ["3.8-v6"],
+      "gears": [
+        { "gear": "1st", "ratio": 2.84 },
+        { "gear": "2nd", "ratio": 1.57 },
+        { "gear": "3rd", "ratio": 1.00 },
+        { "gear": "4th", "ratio": 0.69 }
       ]
     }
   ],
@@ -117,6 +175,7 @@
     }
   ],
   "axleRatios": [
+    3.21,
     3.45,
     3.73,
     4.10,
@@ -129,7 +188,7 @@
     {
       "id": "3.6-v6",
       "name": "3.6L Pentastar V6",
-      "platforms": ["jt", "jl"],
+      "platforms": ["jt", "jl", "jk"],
       "cruiseRpmMin": 2000,
       "cruiseRpmMax": 2450,
       "redline": 6200
@@ -149,6 +208,14 @@
       "cruiseRpmMin": 1600,
       "cruiseRpmMax": 2050,
       "redline": 4600
+    },
+    {
+      "id": "3.8-v6",
+      "name": "3.8L V6 (2007–2011 JK)",
+      "platforms": ["jk"],
+      "cruiseRpmMin": 1950,
+      "cruiseRpmMax": 2450,
+      "redline": 5600
     }
   ]
 }

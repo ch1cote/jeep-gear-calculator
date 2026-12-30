@@ -45,6 +45,9 @@ export const getTransmissionRpmProfile = (transmissionId, engineId) => {
   ) {
     return { shiftLow: 1400, shiftHigh: 3000, redline: 4600 };
   }
+  if (engineId === '3.8-v6') {
+    return { shiftLow: 1500, shiftHigh: 3400, redline: 5600 };
+  }
   if (engineId === '2.0-t') {
     return { shiftLow: 1500, shiftHigh: 3400, redline: 5800 };
   }

@@ -35,7 +35,8 @@ const GearTable = ({ scenarios = [], activeIndex = 0, defaultCruiseMph = 70 }) =
   if (normalized.length === 0) return null;
 
   const baseSetup = normalized[0].cfg;
-  const gears = baseSetup.transmission.gears;
+  const maxGearCount = Math.max(...normalized.map((n) => n.cfg.transmission.gears.length));
+  const hasMixedTrans = new Set(normalized.map((n) => n.cfg.transmissionId)).size > 1;
 
   return (
     <div className="space-y-3 pt-1">
@@ -95,21 +96,23 @@ const GearTable = ({ scenarios = [], activeIndex = 0, defaultCruiseMph = 70 }) =
             </tr>
           </thead>
           <tbody className="divide-y divide-white/10 text-sm">
-            {gears.map((gear, gIdx) => {
-              const baseGearRatio = gear.ratio;
+            {Array.from({ length: maxGearCount }, (_, gIdx) => {
+              const baseGear = baseSetup.transmission.gears[gIdx] || null;
               const baseProfile = getTransmissionRpmProfile(
                 baseSetup.transmissionId,
                 baseSetup.engineId
               );
-              const baseRpm = Math.round(
-                calcRpm(
-                  cruiseMph,
-                  baseSetup.axleRatio,
-                  baseGearRatio,
-                  baseSetup.actualTireDiameter
-                )
-              );
-              const baseValid = baseRpm <= baseProfile.redline;
+              const baseRpm = baseGear
+                ? Math.round(
+                    calcRpm(
+                      cruiseMph,
+                      baseSetup.axleRatio,
+                      baseGear.ratio,
+                      baseSetup.actualTireDiameter
+                    )
+                  )
+                : null;
+              const baseValid = baseRpm !== null && baseRpm <= baseProfile.redline;
 
               return (
                 <tr key={gIdx}>
@@ -117,12 +120,24 @@ const GearTable = ({ scenarios = [], activeIndex = 0, defaultCruiseMph = 70 }) =
                     {formatOrdinal(gIdx + 1)}
                   </td>
                   <td className="py-3 px-3 font-mono text-xs text-slate-400 tabular-nums whitespace-nowrap">
-                    {baseGearRatio.toFixed(2)}
+                    {baseGear ? baseGear.ratio.toFixed(2) : '—'}
                   </td>
                   {normalized.map((item, sIdx) => {
                     const { axleRatio, actualTireDiameter, transmissionId, transmission, engineId } =
                       item.cfg;
-                    const setupGear = transmission.gears[gIdx] || gear;
+                    const setupGear = transmission.gears[gIdx];
+                    if (!setupGear) {
+                      return (
+                        <td
+                          key={sIdx}
+                          className={`py-3 px-3.5 font-mono text-slate-600 whitespace-nowrap ${
+                            sIdx === activeIndex ? 'bg-white/[0.03]' : ''
+                          }`}
+                        >
+                          —
+                        </td>
+                      );
+                    }
                     const profile = getTransmissionRpmProfile(transmissionId, engineId);
                     const { minMph, maxUsableMph, redlineMph } = calculateGearSpeedRange(
                       setupGear.ratio,
@@ -173,7 +188,8 @@ const GearTable = ({ scenarios = [], activeIndex = 0, defaultCruiseMph = 70 }) =
                         <div className="text-[11px] text-slate-400 mt-0.5">
                           {Math.round(minMph)}–{Math.round(maxUsableMph)} mph{' '}
                           <span className="text-slate-500">
-                            (max {Math.round(redlineMph)})
+                            (max {Math.round(redlineMph)}
+                            {hasMixedTrans ? ` • ${setupGear.ratio.toFixed(2)}:1` : ''})
                           </span>
                         </div>
                       </td>

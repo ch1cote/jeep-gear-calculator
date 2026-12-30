@@ -13,6 +13,8 @@ const formatSigned = (num, decimals = 0) => {
   return num > 0 ? `+${formatted}` : formatted;
 };
 
+const formatOrdinal = (n) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
+
 const ResultsGrid = ({ scenarios = [], activeIndex = 0, onSelect }) => {
   const validScenarios = scenarios.filter((s) => s && s.config && s.config.transmission);
   if (validScenarios.length === 0) return null;
@@ -20,11 +22,14 @@ const ResultsGrid = ({ scenarios = [], activeIndex = 0, onSelect }) => {
   const data = validScenarios.map((s) => {
     const { axleRatio, transmission, actualTireDiameter, nominalTireDiameter } = s.config;
     const gears = transmission.gears;
+    const gearCount = gears.length;
     const tcaseLowRatio = transmission.tcaseLowRatio;
     const firstGearRatio = gears[0].ratio;
 
-    const rpm7th = gears[6] ? calcRpm(70, axleRatio, gears[6].ratio, actualTireDiameter) : null;
-    const rpm8th = gears[7] ? calcRpm(70, axleRatio, gears[7].ratio, actualTireDiameter) : null;
+    const prevGear = gearCount >= 2 ? gears[gearCount - 2] : null;
+    const topGear = gearCount >= 1 ? gears[gearCount - 1] : null;
+    const rpmPrev = prevGear ? calcRpm(70, axleRatio, prevGear.ratio, actualTireDiameter) : null;
+    const rpmTop = topGear ? calcRpm(70, axleRatio, topGear.ratio, actualTireDiameter) : null;
     const effectiveRatio = calcEffectiveRatio(
       axleRatio,
       nominalTireDiameter || actualTireDiameter,
@@ -40,13 +45,20 @@ const ResultsGrid = ({ scenarios = [], activeIndex = 0, onSelect }) => {
 
     return {
       config: `${axleRatio.toFixed(2)} / ${actualTireDiameter}"`,
-      rpm7th,
-      rpm8th,
+      gearCount,
+      rpmPrev,
+      rpmTop,
       effectiveRatio,
       crawlRatio,
       crawlSpeedAt1000Rpm,
     };
   });
+
+  const uniqueGearCounts = new Set(data.map((d) => d.gearCount));
+  const sharedGearCount = uniqueGearCounts.size === 1 ? data[0].gearCount : null;
+  const highwayRowLabel = sharedGearCount
+    ? `70 MPH (${formatOrdinal(sharedGearCount - 1)} / ${formatOrdinal(sharedGearCount)})`
+    : '70 MPH (Top 2 Gears)';
 
   const baseline = data[0];
 
@@ -107,22 +119,22 @@ const ResultsGrid = ({ scenarios = [], activeIndex = 0, onSelect }) => {
 
             <tr>
               <td className="p-4 font-medium text-slate-300 whitespace-nowrap">
-                70 MPH (7th / 8th)
+                {highwayRowLabel}
               </td>
               {data.map((d, i) => {
-                const delta7 = getDelta(d.rpm7th, baseline.rpm7th);
-                const delta8 = getDelta(d.rpm8th, baseline.rpm8th);
+                const deltaPrev = getDelta(d.rpmPrev, baseline.rpmPrev);
+                const deltaTop = getDelta(d.rpmTop, baseline.rpmTop);
                 return (
                   <td key={i} className={cellClass(i)}>
                     <div className="flex flex-col gap-1">
                       <span className="text-slate-100 font-mono whitespace-nowrap">
-                        {d.rpm7th !== null ? Math.round(d.rpm7th) : '—'}
-                        {d.rpm8th !== null ? ` / ${Math.round(d.rpm8th)}` : ''} RPM
+                        {d.rpmPrev !== null ? Math.round(d.rpmPrev) : '—'}
+                        {d.rpmTop !== null ? ` / ${Math.round(d.rpmTop)}` : ''} RPM
                       </span>
-                      {i > 0 && (delta7 !== null || delta8 !== null) && (
+                      {i > 0 && (deltaPrev !== null || deltaTop !== null) && (
                         <span className="inline-flex w-fit items-center px-2 py-0.5 rounded-full bg-white/[0.06] text-[11px] font-mono text-slate-300 whitespace-nowrap">
-                          {delta7 !== null ? formatSigned(delta7, 0) : '—'}
-                          {delta8 !== null ? ` / ${formatSigned(delta8, 0)}` : ''} RPM
+                          {deltaPrev !== null ? formatSigned(deltaPrev, 0) : '—'}
+                          {deltaTop !== null ? ` / ${formatSigned(deltaTop, 0)}` : ''} RPM
                         </span>
                       )}
                     </div>

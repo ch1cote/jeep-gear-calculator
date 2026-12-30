@@ -67,11 +67,33 @@ const ECODIESEL_CURVE = {
   ],
 };
 
+const JK_38_CURVE = {
+  id: '3.8-v6',
+  shortLabel: '3.8L V6 (JK)',
+  label: '3.8L V6 JK (approx. crank)',
+  peakLbFt: 237,
+  peakRpm: 4000,
+  redline: 5600,
+  points: [
+    { rpm: 1000, lbFt: 165 },
+    { rpm: 1500, lbFt: 192 },
+    { rpm: 2000, lbFt: 210 },
+    { rpm: 2500, lbFt: 222 },
+    { rpm: 3000, lbFt: 228 },
+    { rpm: 3500, lbFt: 233 },
+    { rpm: 4000, lbFt: 237 },
+    { rpm: 4500, lbFt: 228 },
+    { rpm: 5000, lbFt: 212 },
+    { rpm: 5600, lbFt: 188 },
+  ],
+};
+
 export const ENGINE_TORQUE_CURVES = {
   '3.6-v6': PENTASTAR_CURVE,
   '3.6l-pentastar': PENTASTAR_CURVE,
   '2.0-t': TURBO_I4_CURVE,
   '3.0-diesel': ECODIESEL_CURVE,
+  '3.8-v6': JK_38_CURVE,
 };
 
 export const getEngineTorqueCurve = (engineId) =>
@@ -81,5 +103,12 @@ export const getEnginesForPlatform = (platformId) =>
   jeepJson.engines.filter(
     (eng) => !eng.platforms || eng.platforms.includes(platformId)
   );
+
+export const getTransmissionsFor = (platformId, engineId) =>
+  jeepJson.transmissions.filter((t) => {
+    const platformMatch = !t.platforms || t.platforms.includes(platformId);
+    const engineMatch = !t.engines || !engineId || t.engines.includes(engineId);
+    return platformMatch && engineMatch;
+  });
 
 export default jeepJson;

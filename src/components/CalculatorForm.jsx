@@ -1,5 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import jeepData, { DEFAULT_ENGINE_ID, getEnginesForPlatform } from '../data/jeepData';
+import jeepData, {
+  DEFAULT_ENGINE_ID,
+  getEnginesForPlatform,
+  getTransmissionsFor,
+} from '../data/jeepData';
 import useVoiceInput from '../hooks/useVoiceInput';
 import { parseVoiceCommand } from '../utils/voiceParser';
 
@@ -57,8 +61,14 @@ const CalculatorForm = ({ config, onChange, setupLabel = 'Setup A' }) => {
   const availableEngines = getEnginesForPlatform(selectedPlatform.id);
   const selectedEngine =
     availableEngines.find((e) => e.id === config.engineId) || availableEngines[0];
+  const availableTransmissions = getTransmissionsFor(
+    selectedPlatform.id,
+    selectedEngine?.id
+  );
   const selectedTransmission =
-    transmissions.find((t) => t.id === config.transmissionId) || transmissions[0];
+    availableTransmissions.find((t) => t.id === config.transmissionId) ||
+    availableTransmissions[0] ||
+    transmissions[0];
   const selectedTransferCase =
     transferCases.find((tc) => tc.id === config.tcaseId) || transferCases[0];
 
@@ -70,16 +80,32 @@ const CalculatorForm = ({ config, onChange, setupLabel = 'Setup A' }) => {
     const platform = platforms.find((p) => p.id === platformId);
     const defaultTrim = platform.trims[0];
     const nextEngines = getEnginesForPlatform(platformId);
-    const keepEngine = nextEngines.some((e) => e.id === config.engineId);
+    const nextEngineId = nextEngines.some((e) => e.id === config.engineId)
+      ? config.engineId
+      : nextEngines[0]?.id || DEFAULT_ENGINE_ID;
+    const nextTransmissions = getTransmissionsFor(platformId, nextEngineId);
+    const nextTransmissionId = nextTransmissions.some((t) => t.id === config.transmissionId)
+      ? config.transmissionId
+      : nextTransmissions[0]?.id || config.transmissionId;
+
     updateConfig({
       platformId,
       trimId: defaultTrim.id,
-      engineId: keepEngine ? config.engineId : nextEngines[0]?.id || DEFAULT_ENGINE_ID,
+      engineId: nextEngineId,
+      transmissionId: nextTransmissionId,
       axleRatio: defaultTrim.stockAxle,
       tcaseId: defaultTrim.tcaseId,
       nominalTireDiameter: defaultTrim.stockTire,
       actualTireDiameter: defaultTrim.stockTire,
     });
+  };
+
+  const handleEngineChange = (engineId) => {
+    const nextTransmissions = getTransmissionsFor(selectedPlatform.id, engineId);
+    const nextTransmissionId = nextTransmissions.some((t) => t.id === config.transmissionId)
+      ? config.transmissionId
+      : nextTransmissions[0]?.id || config.transmissionId;
+    updateConfig({ engineId, transmissionId: nextTransmissionId });
   };
 
   const handleTrimChange = (trimId) => {
@@ -173,20 +199,6 @@ const CalculatorForm = ({ config, onChange, setupLabel = 'Setup A' }) => {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-300">Transmission</label>
-              <SelectControl
-                value={config.transmissionId}
-                onChange={(e) => updateConfig({ transmissionId: e.target.value })}
-              >
-                {transmissions.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </SelectControl>
-            </div>
-
-            <div>
               <label className="block text-xs font-medium text-slate-300">Transfer Case</label>
               <SelectControl
                 value={config.tcaseId}
@@ -208,11 +220,25 @@ const CalculatorForm = ({ config, onChange, setupLabel = 'Setup A' }) => {
         <label className="block text-xs font-medium text-slate-300">Engine</label>
         <SelectControl
           value={selectedEngine?.id || DEFAULT_ENGINE_ID}
-          onChange={(e) => updateConfig({ engineId: e.target.value })}
+          onChange={(e) => handleEngineChange(e.target.value)}
         >
           {availableEngines.map((eng) => (
             <option key={eng.id} value={eng.id}>
               {eng.name}
+            </option>
+          ))}
+        </SelectControl>
+      </div>
+
+      <div>
+        <label className="block text-xs font-medium text-slate-300">Transmission</label>
+        <SelectControl
+          value={selectedTransmission?.id || config.transmissionId}
+          onChange={(e) => updateConfig({ transmissionId: e.target.value })}
+        >
+          {availableTransmissions.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
             </option>
           ))}
         </SelectControl>

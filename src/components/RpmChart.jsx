@@ -12,11 +12,26 @@ const formatOrdinal = (n) => {
   return `${n}th`;
 };
 
-const getDefaultGears = (transmission, scenarioCount) => {
-  const count = transmission?.gears?.length || 0;
-  if (!count) return [1];
-  if (scenarioCount >= 2 && count >= 2) return [count - 1, count];
-  return transmission.gears.map((_, i) => i + 1);
+const getDefaultGears = (gearCount, scenarioCount) => {
+  if (!gearCount) return [1];
+  if (scenarioCount >= 2 && gearCount >= 2) return [gearCount - 1, gearCount];
+  return Array.from({ length: gearCount }, (_, i) => i + 1);
+};
+
+const getGearPresets = (gearCount) => {
+  const all = Array.from({ length: gearCount }, (_, i) => i + 1);
+  if (gearCount <= 4) {
+    return [
+      { label: `Highway ${gearCount - 1}-${gearCount}`, gears: [gearCount - 1, gearCount] },
+      { label: 'Low 1-2', gears: [1, 2] },
+      { label: 'All', gears: all },
+    ];
+  }
+  return [
+    { label: `Highway ${gearCount - 1}-${gearCount}`, gears: [gearCount - 1, gearCount] },
+    { label: `Passing ${gearCount - 3}-${gearCount - 2}`, gears: [gearCount - 3, gearCount - 2] },
+    { label: 'All', gears: all },
+  ];
 };
 
 const RpmChart = ({
@@ -27,16 +42,20 @@ const RpmChart = ({
   activeIndex = 0,
   engineId = DEFAULT_ENGINE_ID,
 }) => {
+  const maxGearCount = Math.max(
+    transmission?.gears?.length || 0,
+    ...scenarios.map((s) => (s.config?.transmission || s.transmission)?.gears?.length || 0)
+  );
   const [hoverState, setHoverState] = useState(null);
   const [selectedGears, setSelectedGears] = useState(() =>
-    getDefaultGears(transmission, scenarios.length)
+    getDefaultGears(maxGearCount, scenarios.length)
   );
 
   useEffect(() => {
-    if (transmission?.gears) {
-      setSelectedGears(getDefaultGears(transmission, scenarios.length));
+    if (maxGearCount > 0) {
+      setSelectedGears(getDefaultGears(maxGearCount, scenarios.length));
     }
-  }, [scenarios.length, transmission?.gears]);
+  }, [scenarios.length, maxGearCount]);
 
   if (!transmission || !transmission.gears) return null;
 
@@ -78,7 +97,7 @@ const RpmChart = ({
   const peakInView = torqueCurve.peakRpm <= maxRpm;
 
   const sortedSelectedGears = [...selectedGears].sort((a, b) => b - a);
-  const isAllSelected = selectedGears.length === transmission.gears.length;
+  const isAllSelected = selectedGears.length === maxGearCount;
 
   const handlePointerMove = (e) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -194,11 +213,7 @@ const RpmChart = ({
     <div className="w-full flex flex-col items-center bg-transparent">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-3 w-full">
         <div className="flex flex-wrap justify-center sm:justify-start gap-1.5">
-          {[
-            { label: 'Highway 7-8', gears: [7, 8] },
-            { label: 'Passing 5-6', gears: [5, 6] },
-            { label: 'All', gears: transmission.gears.map((_, i) => i + 1) },
-          ].map((preset) => {
+          {getGearPresets(maxGearCount).map((preset) => {
             const isActivePreset =
               selectedGears.length === preset.gears.length &&
               selectedGears.every((g, i) => g === preset.gears[i]);
@@ -220,7 +235,7 @@ const RpmChart = ({
         </div>
 
         <div className="flex justify-center gap-1 flex-wrap">
-          {transmission.gears.map((_, i) => {
+          {Array.from({ length: maxGearCount }, (_, i) => {
             const gearNum = i + 1;
             const isSelected = selectedGears.includes(gearNum);
             return (
