@@ -1,0 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+  body {
+    background-color: #07080C;
+    color: #F1F5F9;
+    font-feature-settings: 'tnum';
+  }
+}
+
+@layer utilities {
+  .hero-dusk-bg {
+    background: radial-gradient(circle at 88% 12%, rgba(217, 119, 66, 0.42), transparent 52%), linear-gradient(145deg, #171A2B 0%, #24223D 52%, #131624 100%);
+  }
+  .surface-obsidian {
+    background-color: #10121A;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+}

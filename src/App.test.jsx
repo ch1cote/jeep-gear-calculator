@@ -1,0 +1,199 @@
+import React, { act } from 'react';
+import { describe, it, expect } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createRoot } from 'react-dom/client';
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+import App from './App';
+import RpmChart from './components/RpmChart';
+import ResultsGrid from './components/ResultsGrid';
+import GearTable from './components/GearTable';
+import GuideDrawer from './components/GuideDrawer';
+import jeepData from './data/jeep.json';
+
+const transmission = {
+  ...jeepData.transmissions[0],
+  tcaseLowRatio: jeepData.transferCases[0].lowRatio,
+};
+
+const setupA = {
+  title: 'Setup A',
+  config: {
+    platformId: 'jt',
+    trimId: 'jt-sport',
+    axleRatio: 3.73,
+    tcaseId: 'command-trac',
+    transmissionId: '850re',
+    nominalTireDiameter: 31.5,
+    actualTireDiameter: 31.5,
+    transmission,
+  },
+};
+
+const setupB = {
+  title: 'Setup B',
+  config: {
+    ...setupA.config,
+    axleRatio: 4.88,
+    actualTireDiameter: 36.3,
+    nominalTireDiameter: 37,
+  },
+};
+
+describe('Overland Dusk UI smoke & regression tests', () => {
+  it('renders App with single Hero title, Setup A terminology, sticky rail without overflow-hidden ancestors, and dark shell', () => {
+    const html = renderToStaticMarkup(<App />);
+    expect(html).toContain('bg-[#07080C]');
+    expect(html).toContain('hero-dusk-bg');
+    expect(html).toContain('lg:sticky lg:top-4 lg:self-start');
+    expect(html).toContain('Setup A');
+    expect(html).not.toContain('Scenario');
+    const h1Matches = html.match(/<h1\b/g) || [];
+    expect(h1Matches.length).toBe(1);
+  });
+
+  it('labels RpmChart stroke legend by descending plotted gear ranks (8th, 7th, 6th, 5th) and renders vertical torque silhouette', () => {
+    const html = renderToStaticMarkup(
+      <RpmChart transmission={transmission} scenarios={[setupA]} activeIndex={0} />
+    );
+    expect(html).toContain('rpm-plot-clip');
+    expect(html).toContain('torque-silhouette');
+    expect(html).toContain('260 lb-ft peak');
+    expect(html).toContain('>8th<');
+    expect(html).toContain('>7th<');
+    expect(html).toContain('>6th<');
+    expect(html).toContain('>5th<');
+    expect(html).not.toContain('Gear 1');
+  });
+
+  it('omits zero-delta badges under baseline Setup A in ResultsGrid while showing Setup B deltas', () => {
+    const singleHtml = renderToStaticMarkup(
+      <ResultsGrid scenarios={[setupA]} activeIndex={0} />
+    );
+    expect(singleHtml).not.toContain('0.00');
+    expect(singleHtml).not.toContain('+0');
+
+    const compareHtml = renderToStaticMarkup(
+      <ResultsGrid scenarios={[setupA, setupB]} activeIndex={1} />
+    );
+    expect(compareHtml).toContain('Setup A');
+    expect(compareHtml).toContain('Setup B');
+    expect(compareHtml).toContain('4-Low (@ 1k RPM)');
+  });
+
+  it('renders GearTable with speed ranges, redline dash for low gears at 70 MPH, emerald cruise band, and 4-Low row', () => {
+    const html = renderToStaticMarkup(
+      <GearTable scenarios={[setupA, setupB]} activeIndex={0} defaultCruiseMph={70} />
+    );
+    expect(html).toContain('>—<');
+    expect(html).toContain('bg-emerald-500/15');
+    expect(html).toContain('4-Low (@ 1k RPM)');
+    expect(html).toContain('>55<');
+    expect(html).toContain('>80<');
+  });
+
+  it('renders GuideDrawer in obsidian dark theme when open', () => {
+    const html = renderToStaticMarkup(<GuideDrawer isOpen={true} onClose={() => {}} />);
+    expect(html).toContain('bg-[#10121A]');
+    expect(html).toContain('Jeep JL &amp; JT Gearing Guide');
+  });
+
+  it('supports interactive compare flow, Gear Breakdown speed toggles, Guide drawer, mobile drawer, and chart hover tooltip', () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    act(() => {
+      root.render(<App />);
+    });
+
+    // Verify no ancestor of <aside> has overflow-hidden or overflow-x-hidden
+    const aside = container.querySelector('aside');
+    expect(aside).not.toBeNull();
+    let parent = aside.parentElement;
+    while (parent && parent !== document.body) {
+      expect(parent.className).not.toMatch(/overflow-x?-hidden/);
+      parent = parent.parentElement;
+    }
+
+    // Test chart hover snapping & left-flip above 65 MPH
+    const svg = aside.parentElement.querySelector('svg[viewBox="0 0 880 390"]');
+    expect(svg).not.toBeNull();
+    svg.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      width: 880,
+      height: 390,
+      right: 880,
+      bottom: 390,
+    });
+
+    // Hover at ~80 MPH (padding.left=46, plotW=816 => x = 46 + 0.8 * 816 = 698.8)
+    act(() => {
+      svg.dispatchEvent(
+        new MouseEvent('mousemove', { bubbles: true, clientX: 699, clientY: 240 })
+      );
+    });
+    expect(container.textContent).toContain('80 MPH');
+
+    // Add Setup B via + Compare
+    const compareBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent.includes('+ Compare')
+    );
+    act(() => {
+      compareBtn.click();
+    });
+    expect(container.textContent).toContain('Setup B');
+
+    // Switch to Wheel Torque tab and verify KPI & chart render
+    const torqueTabBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent.trim() === 'Wheel Torque'
+    );
+    expect(torqueTabBtn).not.toBeUndefined();
+    act(() => {
+      torqueTabBtn.click();
+    });
+    expect(container.textContent).toContain('lb-ft @ 70 MPH');
+    expect(container.textContent).toContain('3.6L Pentastar (approx. crank)');
+
+    // Switch to Gear Breakdown and toggle 80 MPH
+    const gearTabBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent.trim() === 'Gear Breakdown'
+    );
+    act(() => {
+      gearTabBtn.click();
+    });
+    expect(container.textContent).toContain('Usable speed ranges');
+
+    const mph80Btn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent.trim() === '80'
+    );
+    act(() => {
+      mph80Btn.click();
+    });
+    expect(container.textContent).toContain('80 MPH');
+
+    // Open GuideDrawer via Hero Guide button
+    const guideBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent.trim() === 'Guide'
+    );
+    act(() => {
+      guideBtn.click();
+    });
+    expect(container.textContent).toContain('Jeep JL & JT Gearing Guide');
+
+    // Open mobile slide-up drawer
+    const editBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent.trim() === 'Edit'
+    );
+    act(() => {
+      editBtn.click();
+    });
+    expect(container.textContent).toContain('Configure Setups');
+
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+  });
+});

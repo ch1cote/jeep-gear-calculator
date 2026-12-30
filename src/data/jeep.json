@@ -1,0 +1,151 @@
+{
+  "platforms": [
+    {
+      "id": "jt",
+      "name": "Jeep Gladiator (JT)",
+      "years": "2020–Present",
+      "trims": [
+        {
+          "id": "jt-sport",
+          "name": "Sport / Overland",
+          "stockTire": 31.5,
+          "stockAxle": 3.73,
+          "tcaseId": "command-trac"
+        },
+        {
+          "id": "jt-max-tow",
+          "name": "Sport Max Tow",
+          "stockTire": 31.5,
+          "stockAxle": 4.10,
+          "tcaseId": "command-trac"
+        },
+        {
+          "id": "jt-mojave",
+          "name": "Mojave",
+          "stockTire": 32.8,
+          "stockAxle": 4.10,
+          "tcaseId": "command-trac"
+        },
+        {
+          "id": "jt-rubicon",
+          "name": "Rubicon",
+          "stockTire": 32.8,
+          "stockAxle": 4.10,
+          "tcaseId": "rock-trac"
+        }
+      ]
+    },
+    {
+      "id": "jl",
+      "name": "Jeep Wrangler (JL)",
+      "years": "2018–Present",
+      "trims": [
+        {
+          "id": "jl-sport",
+          "name": "Sport / Sahara",
+          "stockTire": 31.5,
+          "stockAxle": 3.45,
+          "tcaseId": "command-trac"
+        },
+        {
+          "id": "jl-rubicon",
+          "name": "Rubicon",
+          "stockTire": 32.8,
+          "stockAxle": 4.10,
+          "tcaseId": "rock-trac"
+        },
+        {
+          "id": "jl-rubicon-xr",
+          "name": "Rubicon Xtreme Recon",
+          "stockTire": 34.4,
+          "stockAxle": 4.56,
+          "tcaseId": "rock-trac"
+        }
+      ]
+    }
+  ],
+  "transmissions": [
+    {
+      "id": "850re",
+      "name": "8-Speed Automatic (850RE / 8HP75)",
+      "gears": [
+        {
+          "gear": "1st",
+          "ratio": 4.71
+        },
+        {
+          "gear": "2nd",
+          "ratio": 3.14
+        },
+        {
+          "gear": "3rd",
+          "ratio": 2.11
+        },
+        {
+          "gear": "4th",
+          "ratio": 1.67
+        },
+        {
+          "gear": "5th",
+          "ratio": 1.28
+        },
+        {
+          "gear": "6th",
+          "ratio": 1.00
+        },
+        {
+          "gear": "7th",
+          "ratio": 0.84
+        },
+        {
+          "gear": "8th",
+          "ratio": 0.67
+        }
+      ]
+    }
+  ],
+  "transferCases": [
+    {
+      "id": "command-trac",
+      "name": "Command-Trac / Selec-Trac",
+      "lowRatio": 2.72
+    },
+    {
+      "id": "rock-trac",
+      "name": "Rock-Trac (Rubicon)",
+      "lowRatio": 4.00
+    }
+  ],
+  "axleRatios": [
+    3.45,
+    3.73,
+    4.10,
+    4.56,
+    4.88,
+    5.13,
+    5.38
+  ],
+  "engines": [
+    {
+      "id": "3.6-v6",
+      "name": "3.6L Pentastar V6",
+      "cruiseRpmMin": 2000,
+      "cruiseRpmMax": 2450,
+      "redline": 6400
+    },
+    {
+      "id": "2.0-t",
+      "name": "2.0L Turbo I4 (JL)",
+      "cruiseRpmMin": 1850,
+      "cruiseRpmMax": 2300,
+      "redline": 5800
+    },
+    {
+      "id": "3.0-diesel",
+      "name": "3.0L EcoDiesel V6",
+      "cruiseRpmMin": 1600,
+      "cruiseRpmMax": 2050,
+      "redline": 4600
+    }
+  ]
+}

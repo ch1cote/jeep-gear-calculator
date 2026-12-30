@@ -1,0 +1,52 @@
+export function parseVoiceCommand(input, jeepData) {
+  const patch = {};
+  const lowerInput = input.toLowerCase();
+
+  // 1. Try to find platform and trim
+  for (const platform of jeepData.platforms) {
+    // Clean platform name: e.g., "Jeep Gladiator (JT)" -> "gladiator"
+    const platformNameClean = platform.name
+      .replace(/jeep\s+/i, '')
+      .replace(/\s*\([^)]+\)/i, '')
+      .trim()
+      .toLowerCase();
+
+    if (lowerInput.includes(platformNameClean)) {
+      patch.platformId = platform.id;
+
+      // Look for trim within this platform
+      for (const trim of platform.trims) {
+        const trimNameClean = trim.name.toLowerCase();
+        if (lowerInput.includes(trimNameClean)) {
+          patch.trimId = trim.id;
+          // Set default values for this trim
+          patch.axleRatio = trim.stockAxle;
+          patch.nominalTireDiameter = trim.stockTire;
+          patch.actualTireDiameter = trim.stockTire;
+          patch.tcaseId = trim.tcaseId;
+          break;
+        }
+      }
+      break;
+    }
+  }
+
+  // 2. Try to find tire size: e.g., "37s" or "37 inch"
+  // Matches a number followed by optional space and 's', 'inch', 'in', or 'diameter'
+  const tireMatch = input.match(/(\d+(\.\d+)?)\s*(s|inch|in|diameter)/i);
+  if (tireMatch) {
+    const size = parseFloat(tireMatch[1]);
+    patch.nominalTireDiameter = size;
+    patch.actualTireDiameter = size;
+  }
+
+  // 3. Try to find axle ratio: e.g., "4.88 gears"
+  // Matches a number followed by optional space and 'gears', 'gear', or 'ratio'
+  const axleMatch = input.match(/(\d+(\.\d+)?)\s*(gears|gear|ratio)/i);
+  if (axleMatch) {
+    const ratio = parseFloat(axleMatch[1]);
+    patch.axleRatio = ratio;
+  }
+
+  return patch;
+}
