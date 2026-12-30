@@ -40,8 +40,8 @@ const GearTable = ({ scenarios = [], activeIndex = 0, defaultCruiseMph = 70 }) =
 
   return (
     <div className="space-y-3 pt-1">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs text-slate-300">
+      <div className="flex flex-col sm:flex-row items-center sm:justify-between gap-2">
+        <span className="text-xs text-slate-300 text-center sm:text-left">
           Usable speed ranges &amp; engine RPM at{' '}
           <strong className="text-white font-semibold tabular-nums">{cruiseMph} MPH</strong>
         </span>
@@ -67,7 +67,7 @@ const GearTable = ({ scenarios = [], activeIndex = 0, defaultCruiseMph = 70 }) =
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#0B0D12]/45">
+      <div className="overflow-x-auto rounded-xl sm:rounded-2xl border border-white/10 bg-[#0B0D12]/45">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-white/10 text-xs uppercase tracking-wider text-slate-400">

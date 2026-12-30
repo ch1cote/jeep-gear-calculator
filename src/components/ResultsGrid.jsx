@@ -73,7 +73,7 @@ const ResultsGrid = ({ scenarios = [], activeIndex = 0, onSelect }) => {
     `p-4 align-top tabular-nums ${idx === activeIndex ? 'bg-white/[0.04]' : ''}`;
 
   return (
-    <section className="surface-obsidian rounded-3xl overflow-hidden">
+    <section className="surface-obsidian rounded-none sm:rounded-3xl border-x-0 sm:border-x overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>

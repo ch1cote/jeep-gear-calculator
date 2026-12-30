@@ -379,13 +379,22 @@ describe('Overland Dusk UI smoke & regression tests', () => {
     });
     expect(container.textContent).toContain('Jeep JL & JT Gearing Guide');
 
-    // Open mobile slide-up drawer
+    // Open animated mobile slide-up drawer & fading backdrop
+    const mobileDrawer = container.querySelector('[data-testid="mobile-setup-drawer"]');
+    const mobileBackdrop = container.querySelector('[data-testid="mobile-drawer-backdrop"]');
+    expect(mobileDrawer).not.toBeNull();
+    expect(mobileBackdrop).not.toBeNull();
+    expect(mobileDrawer.className).toContain('translate-y-[calc(100%+3.5rem)]');
+    expect(mobileBackdrop.className).toContain('opacity-0');
+
     const editBtn = Array.from(container.querySelectorAll('button')).find(
       (b) => b.textContent.trim() === 'Edit'
     );
     act(() => {
       editBtn.click();
     });
+    expect(mobileDrawer.className).toContain('translate-y-0');
+    expect(mobileBackdrop.className).toContain('opacity-100');
     expect(container.textContent).toContain('Configure Setups');
 
     act(() => {
