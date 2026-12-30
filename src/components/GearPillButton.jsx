@@ -29,8 +29,8 @@ const GearPillButton = ({ gearNum, isSelected, matchingSetups = [], onClick }) =
   const k = setups.length;
   const r = 13.75;
   const C = 2 * Math.PI * r;
-  const strokeWidth = isSelected ? 2.5 : 1.45;
-  const strokeOpacity = isSelected ? 1 : 0.28;
+  const strokeWidth = isSelected ? 2.7 : 1.85;
+  const strokeOpacity = isSelected ? 1 : 0.68;
   const segLen = C / k;
   const gap = 3.6;
   const arcLen = Math.max(1.5, segLen - gap);
@@ -44,12 +44,18 @@ const GearPillButton = ({ gearNum, isSelected, matchingSetups = [], onClick }) =
       title={`${formatOrdinal(gearNum)} gear (${setups.map((m) => m.label).join(', ')})`}
       className="relative w-8 h-8 inline-flex items-center justify-center rounded-full focus:outline-none transition-transform active:scale-95"
     >
-      <svg viewBox="0 0 32 32" className="absolute inset-0 w-full h-full" aria-hidden="true">
+      <svg
+        viewBox="0 0 32 32"
+        className={`absolute inset-0 w-full h-full ${
+          isSelected ? 'drop-shadow-[0_0_6px_rgba(255,255,255,0.2)]' : ''
+        }`}
+        aria-hidden="true"
+      >
         <circle
           cx="16"
           cy="16"
           r="11.6"
-          fill={isSelected ? 'rgba(255, 255, 255, 0.17)' : 'rgba(11, 13, 18, 0.58)'}
+          fill={isSelected ? 'rgba(255, 255, 255, 0.24)' : 'rgba(7, 8, 12, 0.78)'}
         />
         {k === 1 ? (
           <circle

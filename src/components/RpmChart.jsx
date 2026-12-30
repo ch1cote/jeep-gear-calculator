@@ -283,7 +283,7 @@ const RpmChart = ({
           })}
         </div>
 
-        <div className="flex justify-center gap-1.5 flex-wrap">
+        <div className="flex items-center justify-center gap-1.5 flex-wrap shrink-0">
           {Array.from({ length: maxGearCount }, (_, i) => {
             const gearNum = i + 1;
             const isSelected = selectedGears.includes(gearNum);

@@ -282,77 +282,38 @@ const WheelTorqueChart = ({
 
   return (
     <div className="w-full flex flex-col items-center bg-transparent">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-3 w-full">
-        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
-          <div className={`flex flex-wrap items-center gap-1.5 transition-opacity ${isDyno ? 'opacity-35 pointer-events-none' : ''}`}>
-            {getGearPresets(maxGearCount).map((preset) => {
-              const isActive =
-                selectedGears.length === preset.gears.length &&
-                selectedGears.every((g, i) => g === preset.gears[i]);
-              return (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => setSelectedGears(preset.gears)}
-                  className={`px-3 py-1 text-xs font-medium rounded-full transition-colors ${
-                    isActive
-                      ? 'bg-[#D9F95B] text-[#0B0D12] font-semibold'
-                      : 'bg-white/10 text-slate-300 hover:bg-white/20'
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="inline-flex bg-black/25 border border-white/10 p-0.5 rounded-full text-[11px] ml-1">
-            <button
-              type="button"
-              onClick={() => {
-                setMetricMode('torque');
-                setHoverState(null);
-              }}
-              className={`px-2.5 py-0.5 rounded-full transition-colors ${
-                metricMode === 'torque'
-                  ? 'bg-white/20 text-white font-semibold'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              Wheel lb-ft
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMetricMode('force');
-                setHoverState(null);
-              }}
-              className={`px-2.5 py-0.5 rounded-full transition-colors ${
-                metricMode === 'force'
-                  ? 'bg-white/20 text-white font-semibold'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              Road Thrust lbs
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMetricMode('dyno');
-                setHoverState(null);
-              }}
-              className={`px-2.5 py-0.5 rounded-full transition-colors ${
-                metricMode === 'dyno'
-                  ? 'bg-[#D9F95B] text-[#0B0D12] font-semibold'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              Engine Dyno
-            </button>
-          </div>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-2.5 w-full">
+        <div
+          className={`flex flex-wrap items-center justify-center sm:justify-start gap-1.5 transition-opacity ${
+            isDyno ? 'opacity-35 pointer-events-none' : ''
+          }`}
+        >
+          {getGearPresets(maxGearCount).map((preset) => {
+            const isActive =
+              selectedGears.length === preset.gears.length &&
+              selectedGears.every((g, i) => g === preset.gears[i]);
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => setSelectedGears(preset.gears)}
+                className={`px-3 py-1 text-xs font-medium rounded-full transition-colors ${
+                  isActive
+                    ? 'bg-[#D9F95B] text-[#0B0D12] font-semibold'
+                    : 'bg-white/10 text-slate-300 hover:bg-white/20'
+                }`}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
         </div>
 
-        <div className={`flex justify-center gap-1.5 flex-wrap transition-opacity ${isDyno ? 'opacity-35 pointer-events-none' : ''}`}>
+        <div
+          className={`flex items-center justify-center gap-1.5 shrink-0 flex-wrap transition-opacity ${
+            isDyno ? 'opacity-35 pointer-events-none' : ''
+          }`}
+        >
           {Array.from({ length: maxGearCount }, (_, i) => {
             const gearNum = i + 1;
             const isSelected = selectedGears.includes(gearNum);
@@ -374,6 +335,53 @@ const WheelTorqueChart = ({
               />
             );
           })}
+        </div>
+      </div>
+
+      <div className="flex justify-center sm:justify-start w-full mb-2.5">
+        <div className="inline-flex bg-black/25 border border-white/10 p-0.5 rounded-full text-[11px]">
+          <button
+            type="button"
+            onClick={() => {
+              setMetricMode('torque');
+              setHoverState(null);
+            }}
+            className={`px-2.5 py-0.5 rounded-full transition-colors ${
+              metricMode === 'torque'
+                ? 'bg-white/20 text-white font-semibold'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Wheel lb-ft
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMetricMode('force');
+              setHoverState(null);
+            }}
+            className={`px-2.5 py-0.5 rounded-full transition-colors ${
+              metricMode === 'force'
+                ? 'bg-white/20 text-white font-semibold'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Road Thrust lbs
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMetricMode('dyno');
+              setHoverState(null);
+            }}
+            className={`px-2.5 py-0.5 rounded-full transition-colors ${
+              metricMode === 'dyno'
+                ? 'bg-[#D9F95B] text-[#0B0D12] font-semibold'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Engine Dyno
+          </button>
         </div>
       </div>
 
