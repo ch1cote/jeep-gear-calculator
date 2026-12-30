@@ -1,11 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import jeepData, {
   DEFAULT_ENGINE_ID,
   getEnginesForPlatform,
   getTransmissionsFor,
 } from '../data/jeepData';
-import useVoiceInput from '../hooks/useVoiceInput';
-import { parseVoiceCommand } from '../utils/voiceParser';
 
 const INPUT_CLASS =
   'mt-1 w-full bg-[#181B26] border border-white/15 text-slate-100 rounded-xl px-3.5 py-2 text-sm focus:border-[#D9F95B] focus:outline-none transition-colors';
@@ -43,17 +41,6 @@ const CalculatorForm = ({ config, onChange, setupLabel = 'Setup A' }) => {
   const axleRatios = jeepData.axleRatios;
 
   const [isVehicleExpanded, setIsVehicleExpanded] = useState(false);
-
-  const { isListening, transcript, startListening, stopListening, isSupported } = useVoiceInput();
-
-  useEffect(() => {
-    if (transcript) {
-      const patch = parseVoiceCommand(transcript, jeepData);
-      if (Object.keys(patch).length > 0) {
-        onChange({ ...config, ...patch });
-      }
-    }
-  }, [transcript, config, onChange]);
 
   const selectedPlatform = platforms.find((p) => p.id === config.platformId) || platforms[0];
   const selectedTrim =
@@ -127,25 +114,6 @@ const CalculatorForm = ({ config, onChange, setupLabel = 'Setup A' }) => {
         <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
           {setupLabel} Specs
         </span>
-        {isSupported && (
-          <button
-            type="button"
-            onClick={isListening ? stopListening : startListening}
-            aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
-            title={isListening ? 'Stop voice input' : 'Voice command'}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-              isListening
-                ? 'bg-rose-500/20 border-rose-400/40 text-rose-200'
-                : 'bg-[#181B26] border-white/10 text-slate-300 hover:bg-white/10 hover:text-white'
-            }`}
-          >
-            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3M8 22h8" />
-            </svg>
-            <span>{isListening ? 'Listening' : 'Voice'}</span>
-          </button>
-        )}
       </div>
 
       <div>

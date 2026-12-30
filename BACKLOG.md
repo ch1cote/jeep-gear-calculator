@@ -15,6 +15,11 @@ Track upcoming features and ideas here as we go. Move completed items to **Done*
   - Add a client-side **Export CSV** action that generates a downloadable `.csv` file with zero backend dependencies.
   - Include all active setups (`Setup A`, `Setup B`, ...), their powertrain/tire summary metrics (`Effective Ratio`, `Crawl Ratio`, `4-Low @ 1k RPM`), and the per-gear breakdown (gear ratios, usable/max speed windows, cruise RPM, and wheel torque).
 
+- [ ] **Robust Voice & Natural-Language Setup Input** *(currently hidden)*
+  - Existing prototype hooks (`src/hooks/useVoiceInput.js`, `src/utils/voiceParser.js`) remain in the repo for future reuse.
+  - Add live transcript preview and user confirmation before mutating setup fields.
+  - Support multi-setup comparison commands (e.g., *"Compare a JL Rubicon on 37s with 4.88s against a Tacoma TRD Pro"*), fuzzy matching across makes/trims/engines/transmissions, and a typed natural-language command box fallback for browsers without Web Speech API support.
+
 ## Done
 
 - [x] Overland Dusk dark theme, Hero Stage, sticky desktop sidebar, and mobile `55vh` animated Edit drawer

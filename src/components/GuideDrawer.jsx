@@ -56,8 +56,7 @@ const GuideDrawer = ({ isOpen, onClose }) => {
                     <strong className="text-slate-200">Engine</strong>,{' '}
                     <strong className="text-slate-200">Transmission</strong>,{' '}
                     <strong className="text-slate-200">Axle Ratio</strong>, and measured{' '}
-                    <strong className="text-slate-200">Actual Tire</strong> diameter (or use{' '}
-                    <strong className="text-slate-200">Voice</strong>).
+                    <strong className="text-slate-200">Actual Tire</strong> diameter.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
