@@ -1,0 +1,14 @@
+name: jeep-gear-calculator
+domains:
+  - domain: gears.rongaulden.com
+    type: PRIMARY
+static_sites:
+  - name: web
+    github:
+      repo: ch1cote/jeep-gear-calculator
+      branch: main
+      deploy_on_push: true
+    build_command: npm run build
+    output_dir: dist
+    index_document: index.html
+    catchall_document: index.html
