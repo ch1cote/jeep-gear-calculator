@@ -5,7 +5,7 @@ import {
   calcTractiveForce,
   calcWheelTorqueAtSpeed,
 } from '../utils/gearMath';
-import { ENGINE_TORQUE_CURVES, DEFAULT_ENGINE_ID } from '../data/jeepData';
+import { DEFAULT_ENGINE_ID, getEngineTorqueCurve } from '../data/jeepData';
 
 const SETUP_COLORS = ['#D9F95B', '#38BDF8', '#FB7185', '#FBBF24', '#C084FC'];
 const DASH_STYLES = ['', '8 4', '2 4', '8 3 2 3'];
@@ -46,7 +46,6 @@ const WheelTorqueChart = ({
 
   if (!transmission || !transmission.gears) return null;
 
-  const torqueCurve = ENGINE_TORQUE_CURVES[engineId] || ENGINE_TORQUE_CURVES[DEFAULT_ENGINE_ID];
   const padding = { top: 16, right: 18, bottom: 34, left: 52 };
   const width = 880;
   const height = 390;
@@ -56,11 +55,12 @@ const WheelTorqueChart = ({
   const sortedSelectedGears = [...selectedGears].sort((a, b) => b - a);
   const isAllSelected = selectedGears.length === transmission.gears.length;
 
-  // Compute raw points and dynamic Y ceiling
+  // Compute raw points per setup (using each setup's own engine curve) and dynamic Y ceiling
   let peakPlottedValue = 0;
   const rawSeries = scenarios.map((rawSetup, sIndex) => {
     const cfg = rawSetup.config || rawSetup;
     const trans = cfg.transmission || transmission;
+    const setupCurve = getEngineTorqueCurve(cfg.engineId || engineId);
     const setupLabel = `Setup ${String.fromCharCode(65 + sIndex)}`;
     const color = SETUP_COLORS[sIndex % SETUP_COLORS.length];
 
@@ -71,13 +71,13 @@ const WheelTorqueChart = ({
         const rank = sortedSelectedGears.indexOf(gearNum);
         const dasharray = DASH_STYLES[rank] || '';
 
-        const samples = torqueCurve.points.map((pt) => {
+        const samples = setupCurve.points.map((pt) => {
           const mph = calcSpeedForRpm(pt.rpm, cfg.axleRatio, gear.ratio, cfg.actualTireDiameter);
           const wheelLbFt = calcWheelTorque(pt.lbFt, gear.ratio, cfg.axleRatio);
           const tractiveLbs = calcTractiveForce(wheelLbFt, cfg.actualTireDiameter);
           const value = metricMode === 'force' ? tractiveLbs : wheelLbFt;
           if (mph <= maxSpeed && value > peakPlottedValue) peakPlottedValue = value;
-          return { mph, rpm: pt.rpm, value, isPeak: pt.rpm === torqueCurve.peakRpm };
+          return { mph, rpm: pt.rpm, value, isPeak: pt.rpm === setupCurve.peakRpm };
         });
 
         return { gearNum, gearLabel: formatOrdinal(gearNum), ratio: gear.ratio, rank, dasharray, samples };
@@ -88,6 +88,7 @@ const WheelTorqueChart = ({
       sIndex,
       setupLabel,
       cfg,
+      setupCurve,
       color,
       opacity: isAllSelected && scenarios.length > 1 && sIndex !== activeIndex ? 0.3 : 1,
       gearCurves,
@@ -125,7 +126,7 @@ const WheelTorqueChart = ({
           s.cfg.axleRatio,
           gc.ratio,
           s.cfg.actualTireDiameter,
-          torqueCurve.points
+          s.setupCurve.points
         );
         if (!res) return;
         const val = metricMode === 'force' ? res.tractiveLbs : res.wheelLbFt;
@@ -164,6 +165,9 @@ const WheelTorqueChart = ({
 
   const yTicks = [0, 0.25, 0.5, 0.75, 1].map((p) => Math.round(p * maxY));
   const legendRanks = sortedSelectedGears.slice(0, DASH_STYLES.length);
+  const uniqueCurves = Array.from(
+    new Map(rawSeries.map((s) => [s.setupCurve.id, s.setupCurve])).values()
+  );
 
   return (
     <div className="w-full flex flex-col items-center bg-transparent">
@@ -474,7 +478,7 @@ const WheelTorqueChart = ({
                 )}
               </>
             ) : (
-              <div className="text-xs text-slate-400">Outside 1000–6200 RPM band</div>
+              <div className="text-xs text-slate-400">Outside engine operating RPM band</div>
             )}
           </div>
         )}
@@ -512,7 +516,10 @@ const WheelTorqueChart = ({
       </div>
 
       <p className="mt-2 text-[11px] text-slate-400/80 text-center">
-        {torqueCurve.label} ({torqueCurve.peakLbFt} lb-ft @ {torqueCurve.peakRpm} RPM) • Dots mark gear peak torque.
+        {uniqueCurves
+          .map((c) => `${c.label} (${c.peakLbFt} lb-ft @ ${c.peakRpm} RPM)`)
+          .join(' vs ')}{' '}
+        • Dots mark gear peak torque.
       </p>
     </div>
   );

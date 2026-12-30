@@ -37,9 +37,16 @@ export const buildGearTable = (mph, axleRatio, transmission, tireDiameter) => {
   };
 };
 
-export const getTransmissionRpmProfile = (transmissionId) => {
-  if (transmissionId === '8hp75' || transmissionId === 'diesel') {
+export const getTransmissionRpmProfile = (transmissionId, engineId) => {
+  if (
+    engineId === '3.0-diesel' ||
+    transmissionId === '8hp75' ||
+    transmissionId === 'diesel'
+  ) {
     return { shiftLow: 1400, shiftHigh: 3000, redline: 4600 };
+  }
+  if (engineId === '2.0-t') {
+    return { shiftLow: 1500, shiftHigh: 3400, redline: 5800 };
   }
   return { shiftLow: 1500, shiftHigh: 3500, redline: 6200 };
 };
@@ -49,9 +56,10 @@ export const calculateGearSpeedRange = (
   axleRatio,
   tireDiameter,
   transmissionId,
-  gearIndex
+  gearIndex,
+  engineId
 ) => {
-  const profile = getTransmissionRpmProfile(transmissionId);
+  const profile = getTransmissionRpmProfile(transmissionId, engineId);
   const minMph =
     gearIndex === 0 ? 0 : calcSpeedForRpm(profile.shiftLow, axleRatio, gearRatio, tireDiameter);
   const maxUsableMph = calcSpeedForRpm(profile.shiftHigh, axleRatio, gearRatio, tireDiameter);

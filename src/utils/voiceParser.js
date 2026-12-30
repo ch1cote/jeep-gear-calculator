@@ -48,5 +48,14 @@ export function parseVoiceCommand(input, jeepData) {
     patch.axleRatio = ratio;
   }
 
+  // 4. Try to find engine: 3.0L EcoDiesel, 2.0L Turbo, or 3.6L Pentastar
+  if (lowerInput.includes('diesel') || lowerInput.includes('ecodiesel') || lowerInput.includes('3.0')) {
+    patch.engineId = '3.0-diesel';
+  } else if (lowerInput.includes('2.0') || lowerInput.includes('turbo')) {
+    patch.engineId = '2.0-t';
+  } else if (lowerInput.includes('3.6') || lowerInput.includes('pentastar')) {
+    patch.engineId = '3.6-v6';
+  }
+
   return patch;
 }

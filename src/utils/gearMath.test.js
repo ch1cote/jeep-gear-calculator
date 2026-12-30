@@ -12,7 +12,7 @@ import {
   calcTractiveForce,
   calcWheelTorqueAtSpeed,
 } from "./gearMath";
-import { ENGINE_TORQUE_CURVES } from "../data/jeepData";
+import { ENGINE_TORQUE_CURVES, getEnginesForPlatform } from "../data/jeepData";
 
 const jtRubicon8Sp = {
   transmission: {
@@ -132,5 +132,26 @@ describe("gearMath", () => {
     expect(at70).not.toBeNull();
     expect(at70.rpm).toBeCloseTo(1865.99, 2);
     expect(at70.wheelLbFt).toBeGreaterThan(570);
+  });
+
+  it("supports 2.0L Turbo (JL only) and 3.0L EcoDiesel (JL & JT) curves and RPM profiles", () => {
+    const jtEngines = getEnginesForPlatform("jt").map((e) => e.id);
+    const jlEngines = getEnginesForPlatform("jl").map((e) => e.id);
+    expect(jtEngines).toEqual(["3.6-v6", "3.0-diesel"]);
+    expect(jlEngines).toEqual(["3.6-v6", "2.0-t", "3.0-diesel"]);
+
+    const turboPts = ENGINE_TORQUE_CURVES["2.0-t"].points;
+    expect(interpolateEngineTorque(3000, turboPts)).toBe(295);
+    expect(interpolateEngineTorque(6000, turboPts)).toBeNull();
+    expect(getTransmissionRpmProfile("850re", "2.0-t").redline).toBe(5800);
+
+    const dieselPts = ENGINE_TORQUE_CURVES["3.0-diesel"].points;
+    expect(interpolateEngineTorque(2000, dieselPts)).toBe(442);
+    expect(interpolateEngineTorque(4800, dieselPts)).toBeNull();
+    expect(getTransmissionRpmProfile("850re", "3.0-diesel")).toEqual({
+      shiftLow: 1400,
+      shiftHigh: 3000,
+      redline: 4600,
+    });
   });
 });

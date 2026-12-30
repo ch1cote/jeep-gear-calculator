@@ -5,6 +5,7 @@ import {
   calculateGearSpeedRange,
   getTransmissionRpmProfile,
 } from '../utils/gearMath';
+import { getEngineTorqueCurve } from '../data/jeepData';
 
 const SETUP_COLORS = ['#D9F95B', '#38BDF8', '#FB7185', '#FBBF24', '#C084FC'];
 const CRUISE_SPEEDS = [55, 65, 70, 75, 80];
@@ -86,7 +87,8 @@ const GearTable = ({ scenarios = [], activeIndex = 0, defaultCruiseMph = 70 }) =
                     <span>{item.label}</span>
                   </div>
                   <div className="text-[11px] font-normal text-slate-400 normal-case tabular-nums">
-                    {item.cfg.axleRatio.toFixed(2)} / {item.cfg.actualTireDiameter}&quot;
+                    {item.cfg.axleRatio.toFixed(2)} / {item.cfg.actualTireDiameter}&quot; •{' '}
+                    {getEngineTorqueCurve(item.cfg.engineId).shortLabel}
                   </div>
                 </th>
               ))}
@@ -95,7 +97,10 @@ const GearTable = ({ scenarios = [], activeIndex = 0, defaultCruiseMph = 70 }) =
           <tbody className="divide-y divide-white/10 text-sm">
             {gears.map((gear, gIdx) => {
               const baseGearRatio = gear.ratio;
-              const baseProfile = getTransmissionRpmProfile(baseSetup.transmissionId);
+              const baseProfile = getTransmissionRpmProfile(
+                baseSetup.transmissionId,
+                baseSetup.engineId
+              );
               const baseRpm = Math.round(
                 calcRpm(
                   cruiseMph,
@@ -115,16 +120,17 @@ const GearTable = ({ scenarios = [], activeIndex = 0, defaultCruiseMph = 70 }) =
                     {baseGearRatio.toFixed(2)}
                   </td>
                   {normalized.map((item, sIdx) => {
-                    const { axleRatio, actualTireDiameter, transmissionId, transmission } =
+                    const { axleRatio, actualTireDiameter, transmissionId, transmission, engineId } =
                       item.cfg;
                     const setupGear = transmission.gears[gIdx] || gear;
-                    const profile = getTransmissionRpmProfile(transmissionId);
+                    const profile = getTransmissionRpmProfile(transmissionId, engineId);
                     const { minMph, maxUsableMph, redlineMph } = calculateGearSpeedRange(
                       setupGear.ratio,
                       axleRatio,
                       actualTireDiameter,
                       transmissionId,
-                      gIdx
+                      gIdx,
+                      engineId
                     );
 
                     const rpm = Math.round(

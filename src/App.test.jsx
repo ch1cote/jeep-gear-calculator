@@ -98,6 +98,29 @@ describe('Overland Dusk UI smoke & regression tests', () => {
     expect(html).toContain('Jeep JL &amp; JT Gearing Guide');
   });
 
+  it('renders 2.0L Turbo and 3.0L EcoDiesel silhouettes and wheel torque curves', () => {
+    const turboSetup = {
+      title: 'Setup A',
+      config: { ...setupA.config, platformId: 'jl', engineId: '2.0-t' },
+    };
+    const dieselSetup = {
+      title: 'Setup B',
+      config: { ...setupA.config, platformId: 'jl', engineId: '3.0-diesel' },
+    };
+
+    const turboRpmHtml = renderToStaticMarkup(
+      <RpmChart transmission={transmission} scenarios={[turboSetup]} activeIndex={0} />
+    );
+    expect(turboRpmHtml).toContain('295 lb-ft peak');
+    expect(turboRpmHtml).toContain('2.0L Turbo');
+
+    const dieselRpmHtml = renderToStaticMarkup(
+      <RpmChart transmission={transmission} scenarios={[dieselSetup]} activeIndex={0} />
+    );
+    expect(dieselRpmHtml).toContain('442 lb-ft peak');
+    expect(dieselRpmHtml).toContain('3.0L EcoDiesel');
+  });
+
   it('supports interactive compare flow, Gear Breakdown speed toggles, Guide drawer, mobile drawer, and chart hover tooltip', () => {
     const container = document.createElement('div');
     document.body.appendChild(container);
@@ -154,7 +177,7 @@ describe('Overland Dusk UI smoke & regression tests', () => {
       torqueTabBtn.click();
     });
     expect(container.textContent).toContain('lb-ft @ 70 MPH');
-    expect(container.textContent).toContain('3.6L Pentastar (approx. crank)');
+    expect(container.textContent).toContain('3.6L Pentastar V6 (approx. crank)');
 
     // Switch to Gear Breakdown and toggle 80 MPH
     const gearTabBtn = Array.from(container.querySelectorAll('button')).find(

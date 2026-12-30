@@ -129,13 +129,15 @@
     {
       "id": "3.6-v6",
       "name": "3.6L Pentastar V6",
+      "platforms": ["jt", "jl"],
       "cruiseRpmMin": 2000,
       "cruiseRpmMax": 2450,
-      "redline": 6400
+      "redline": 6200
     },
     {
       "id": "2.0-t",
       "name": "2.0L Turbo I4 (JL)",
+      "platforms": ["jl"],
       "cruiseRpmMin": 1850,
       "cruiseRpmMax": 2300,
       "redline": 5800
@@ -143,6 +145,7 @@
     {
       "id": "3.0-diesel",
       "name": "3.0L EcoDiesel V6",
+      "platforms": ["jt", "jl"],
       "cruiseRpmMin": 1600,
       "cruiseRpmMax": 2050,
       "redline": 4600

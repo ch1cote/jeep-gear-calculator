@@ -8,11 +8,12 @@ import GuideDrawer from './components/GuideDrawer';
 import ScenarioBar, { SETUP_COLORS } from './components/ScenarioBar';
 import { calcRpm, calcWheelTorqueAtSpeed } from './utils/gearMath';
 import { encodeConfigToQuery, decodeConfigFromQuery } from './utils/urlState';
-import jeepData, { ENGINE_TORQUE_CURVES, DEFAULT_ENGINE_ID } from './data/jeepData';
+import jeepData, { DEFAULT_ENGINE_ID, getEngineTorqueCurve } from './data/jeepData';
 
 const DEFAULT_CONFIG = {
   platformId: 'jt',
   trimId: 'jt-sport',
+  engineId: DEFAULT_ENGINE_ID,
   axleRatio: 3.73,
   tcaseId: 'command-trac',
   transmissionId: '850re',
@@ -46,7 +47,7 @@ const getTopGear70Rpm = (enriched) => {
 const getTopGear70WheelTorque = (enriched) => {
   if (!enriched?.transmission?.gears?.length) return 0;
   const topGear = enriched.transmission.gears[enriched.transmission.gears.length - 1];
-  const points = ENGINE_TORQUE_CURVES[DEFAULT_ENGINE_ID].points;
+  const points = getEngineTorqueCurve(enriched.engineId).points;
   const res = calcWheelTorqueAtSpeed(
     70,
     enriched.axleRatio,

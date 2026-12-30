@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import jeepData from '../data/jeep.json';
+import jeepData, { DEFAULT_ENGINE_ID, getEnginesForPlatform } from '../data/jeepData';
 import useVoiceInput from '../hooks/useVoiceInput';
 import { parseVoiceCommand } from '../utils/voiceParser';
 
@@ -54,6 +54,9 @@ const CalculatorForm = ({ config, onChange, setupLabel = 'Setup A' }) => {
   const selectedPlatform = platforms.find((p) => p.id === config.platformId) || platforms[0];
   const selectedTrim =
     selectedPlatform?.trims.find((t) => t.id === config.trimId) || selectedPlatform.trims[0];
+  const availableEngines = getEnginesForPlatform(selectedPlatform.id);
+  const selectedEngine =
+    availableEngines.find((e) => e.id === config.engineId) || availableEngines[0];
   const selectedTransmission =
     transmissions.find((t) => t.id === config.transmissionId) || transmissions[0];
   const selectedTransferCase =
@@ -66,9 +69,12 @@ const CalculatorForm = ({ config, onChange, setupLabel = 'Setup A' }) => {
   const handlePlatformChange = (platformId) => {
     const platform = platforms.find((p) => p.id === platformId);
     const defaultTrim = platform.trims[0];
+    const nextEngines = getEnginesForPlatform(platformId);
+    const keepEngine = nextEngines.some((e) => e.id === config.engineId);
     updateConfig({
       platformId,
       trimId: defaultTrim.id,
+      engineId: keepEngine ? config.engineId : nextEngines[0]?.id || DEFAULT_ENGINE_ID,
       axleRatio: defaultTrim.stockAxle,
       tcaseId: defaultTrim.tcaseId,
       nominalTireDiameter: defaultTrim.stockTire,
@@ -127,7 +133,7 @@ const CalculatorForm = ({ config, onChange, setupLabel = 'Setup A' }) => {
               {selectedPlatform.name} • {selectedTrim.name}
             </div>
             <div className="text-xs text-slate-400 truncate">
-              {selectedTransmission.name} • {selectedTransferCase.name}
+              {selectedEngine?.name} • {selectedTransferCase.name}
             </div>
           </div>
           <span className="text-[#D9F95B] text-xs font-semibold shrink-0">
@@ -196,6 +202,20 @@ const CalculatorForm = ({ config, onChange, setupLabel = 'Setup A' }) => {
             </div>
           </div>
         )}
+      </div>
+
+      <div>
+        <label className="block text-xs font-medium text-slate-300">Engine</label>
+        <SelectControl
+          value={selectedEngine?.id || DEFAULT_ENGINE_ID}
+          onChange={(e) => updateConfig({ engineId: e.target.value })}
+        >
+          {availableEngines.map((eng) => (
+            <option key={eng.id} value={eng.id}>
+              {eng.name}
+            </option>
+          ))}
+        </SelectControl>
       </div>
 
       <div>

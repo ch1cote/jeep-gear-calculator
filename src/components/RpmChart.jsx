@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { calcRpm, interpolateEngineTorque } from '../utils/gearMath';
-import { ENGINE_TORQUE_CURVES, DEFAULT_ENGINE_ID } from '../data/jeepData';
+import { DEFAULT_ENGINE_ID, getEngineTorqueCurve } from '../data/jeepData';
 
 const SETUP_COLORS = ['#D9F95B', '#38BDF8', '#FB7185', '#FBBF24', '#C084FC'];
 const DASH_STYLES = ['', '8 4', '2 4', '8 3 2 3'];
@@ -49,10 +49,12 @@ const RpmChart = ({
   const getX = (speed) => padding.left + (speed / maxSpeed) * plotW;
   const getY = (rpm) => padding.top + plotH - (rpm / maxRpm) * plotH;
 
-  // Build vertical engine torque silhouette along the left Y-axis (1000..maxRpm)
-  const torqueCurve = ENGINE_TORQUE_CURVES[engineId] || ENGINE_TORQUE_CURVES[DEFAULT_ENGINE_ID];
+  // Build vertical engine torque silhouette along the left Y-axis (1000..min(redline, maxRpm))
+  const activeSetupCfg = scenarios[activeIndex]?.config || scenarios[activeIndex];
+  const torqueCurve = getEngineTorqueCurve(activeSetupCfg?.engineId || engineId);
   const silMaxW = plotW * 0.2;
-  const silBaseLbFt = 130;
+  const minCurveLbFt = Math.min(...torqueCurve.points.map((pt) => pt.lbFt));
+  const silBaseLbFt = minCurveLbFt * 0.65;
   const getSilX = (lbFt) => {
     const ratio = Math.max(
       0,
@@ -140,9 +142,10 @@ const RpmChart = ({
     const allPoints = [];
 
     setupSeries.forEach((s) => {
+      const setupCurve = getEngineTorqueCurve(s.cfg.engineId || engineId);
       s.gearPaths.forEach((gp) => {
         const rpm = calcRpm(hoverMph, s.cfg.axleRatio, gp.ratio, s.cfg.actualTireDiameter);
-        const crankLbFt = interpolateEngineTorque(rpm, torqueCurve.points);
+        const crankLbFt = interpolateEngineTorque(rpm, setupCurve.points);
         const y = getY(rpm);
         const inPlot = rpm >= 0 && rpm <= maxRpm;
         allPoints.push({
@@ -533,7 +536,7 @@ const RpmChart = ({
         <div className="h-3.5 w-px bg-white/15 mx-1" />
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-sm bg-amber-400/35 border border-amber-400/60" />
-          <span className="text-xs text-amber-200/80">3.6L Torque Curve</span>
+          <span className="text-xs text-amber-200/80">{torqueCurve.shortLabel} Torque</span>
         </div>
       </div>
 
