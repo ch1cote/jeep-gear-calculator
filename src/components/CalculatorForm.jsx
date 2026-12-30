@@ -1,8 +1,13 @@
 import React, { useState } from 'react';
 import jeepData, {
   DEFAULT_ENGINE_ID,
+  VEHICLE_MAKES,
   getEnginesForPlatform,
   getTransmissionsFor,
+  getMakeForPlatform,
+  getPlatformsForMake,
+  getTransferCasesForPlatform,
+  getAxleRatiosForPlatform,
 } from '../data/jeepData';
 
 const INPUT_CLASS =
@@ -37,12 +42,17 @@ const SelectControl = ({ value, onChange, disabled, children }) => (
 const CalculatorForm = ({ config, onChange, setupLabel = 'Setup A' }) => {
   const platforms = jeepData.platforms;
   const transmissions = jeepData.transmissions;
-  const transferCases = jeepData.transferCases;
-  const axleRatios = jeepData.axleRatios;
 
   const [isVehicleExpanded, setIsVehicleExpanded] = useState(false);
 
   const selectedPlatform = platforms.find((p) => p.id === config.platformId) || platforms[0];
+  const selectedMake = getMakeForPlatform(selectedPlatform.id);
+  const makePlatforms = getPlatformsForMake(selectedMake);
+  const transferCases = getTransferCasesForPlatform(selectedPlatform.id);
+  const baseAxleRatios = getAxleRatiosForPlatform(selectedPlatform.id);
+  const axleRatios = baseAxleRatios.includes(config.axleRatio)
+    ? baseAxleRatios
+    : [...baseAxleRatios, config.axleRatio].filter(Number.isFinite).sort((a, b) => a - b);
   const selectedTrim =
     selectedPlatform?.trims.find((t) => t.id === config.trimId) || selectedPlatform.trims[0];
   const availableEngines = getEnginesForPlatform(selectedPlatform.id);
@@ -138,12 +148,26 @@ const CalculatorForm = ({ config, onChange, setupLabel = 'Setup A' }) => {
         {isVehicleExpanded && (
           <div className="space-y-3 mt-3 pt-3 border-t border-white/10">
             <div>
+              <label className="block text-xs font-medium text-slate-300">Make</label>
+              <SelectControl
+                value={selectedMake}
+                onChange={(e) => handlePlatformChange(getPlatformsForMake(e.target.value)[0].id)}
+              >
+                {VEHICLE_MAKES.map((make) => (
+                  <option key={make} value={make}>
+                    {make}
+                  </option>
+                ))}
+              </SelectControl>
+            </div>
+
+            <div>
               <label className="block text-xs font-medium text-slate-300">Platform</label>
               <SelectControl
                 value={config.platformId}
                 onChange={(e) => handlePlatformChange(e.target.value)}
               >
-                {platforms.map((p) => (
+                {makePlatforms.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
                   </option>

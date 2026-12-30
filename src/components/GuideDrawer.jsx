@@ -1,6 +1,45 @@
 import React, { useEffect } from 'react';
 
-const GuideDrawer = ({ isOpen, onClose }) => {
+const GUIDE_CONTENT = {
+  Jeep: {
+    title: 'Jeep JL & JT Gearing Guide',
+    intro:
+      'Finding the right axle gear ratio for your Jeep Wrangler (JK, JL) or Gladiator (JT) balances effortless top-gear highway cruising (1500–2500 RPM) with controlled off-road 4-Low crawling.',
+    ratios: [
+      ['Stock (31.5"–33"):', '3.45, 3.73, or 4.10 depending on Sport, Mojave, or Rubicon trim.'],
+      ['35" Tires:', '4.10 or 4.56 keeps 8th gear usable on highway grades.'],
+      ['37" Tires:', '4.56 or 4.88 restores factory torque multiplication and shift behavior.'],
+      ['39"+ Tires:', '5.13 or 5.38 maximizes mechanical leverage for heavy wheel/tire setups.'],
+    ],
+    refTitle: 'Quick Reference (8-Speed Auto)',
+    refSubtitle: 'Target 70 MPH cruise window in 8th gear:',
+    refRows: [
+      ['35"', '4.10 – 4.56', 'Maintains stock feel'],
+      ['37"', '4.56 – 4.88', 'Holds 8th gear on grades'],
+      ['39"+', '5.13 – 5.38', 'Maximum crawl & tow torque'],
+    ],
+  },
+  Toyota: {
+    title: 'Toyota Tacoma Gearing Guide',
+    intro:
+      'Tacomas ship with tall gearing for fuel economy: 3rd Gen (2016–2023) 3.5L V6 trucks use 3.91 (auto) or 4.30 (manual), while 4th Gen (2024+) 2.4L turbo trucks use 3.58 with the AL80F 8-speed. Bigger tires quickly push top-gear cruise RPM below the torque band, so regearing restores passing power and 4-Low crawl control (2.57:1 transfer case).',
+    ratios: [
+      ['Stock 30.6"–32.6":', '3.58, 3.91, or 4.30 depending on generation and transmission.'],
+      ['33" Tires:', '4.56 or 4.88 restores factory acceleration and keeps top gear usable.'],
+      ['35" Tires:', '4.88 or 5.29 maximizes torque multiplication and crawl ratio.'],
+    ],
+    refTitle: 'Quick Reference (Tacoma)',
+    refSubtitle: 'Target 70 MPH cruise window in top gear:',
+    refRows: [
+      ['32"–33"', '4.56 – 4.88', 'Restores stock feel'],
+      ['34"–35"', '4.88 – 5.29', 'Holds top gear on grades'],
+      ['35"+', '5.29', 'Maximum crawl & tow torque'],
+    ],
+  },
+};
+
+const GuideDrawer = ({ isOpen, onClose, activeMake = 'Jeep' }) => {
+  const content = GUIDE_CONTENT[activeMake] || GUIDE_CONTENT.Jeep;
   useEffect(() => {
     if (!isOpen || typeof window === 'undefined') return undefined;
     const handleKeyDown = (e) => {
@@ -28,7 +67,7 @@ const GuideDrawer = ({ isOpen, onClose }) => {
       >
         <div className="w-screen max-w-md bg-[#10121A] text-slate-200 border-l border-white/10 shadow-2xl flex flex-col">
           <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between">
-            <h2 className="text-lg font-bold text-white">Jeep JL &amp; JT Gearing Guide</h2>
+            <h2 className="text-lg font-bold text-white">{content.title}</h2>
             <button
               type="button"
               onClick={onClose}
@@ -106,30 +145,16 @@ const GuideDrawer = ({ isOpen, onClose }) => {
               </ol>
             </div>
 
-            <p className="text-sm text-slate-300 leading-relaxed">
-              Finding the right axle gear ratio for your Jeep Wrangler (JK, JL) or Gladiator (JT) balances
-              effortless top-gear highway cruising (1500–2500 RPM) with controlled off-road 4-Low crawling.
-            </p>
+            <p className="text-sm text-slate-300 leading-relaxed">{content.intro}</p>
 
             <div className="space-y-3">
               <h3 className="text-base font-semibold text-white">Common Axle Ratios</h3>
               <ul className="space-y-2 text-sm text-slate-300">
-                <li>
-                  <strong className="text-white font-semibold">Stock (31.5&quot;–33&quot;):</strong>{' '}
-                  3.45, 3.73, or 4.10 depending on Sport, Mojave, or Rubicon trim.
-                </li>
-                <li>
-                  <strong className="text-white font-semibold">35&quot; Tires:</strong>{' '}
-                  4.10 or 4.56 keeps 8th gear usable on highway grades.
-                </li>
-                <li>
-                  <strong className="text-white font-semibold">37&quot; Tires:</strong>{' '}
-                  4.56 or 4.88 restores factory torque multiplication and shift behavior.
-                </li>
-                <li>
-                  <strong className="text-white font-semibold">39&quot;+ Tires:</strong>{' '}
-                  5.13 or 5.38 maximizes mechanical leverage for heavy wheel/tire setups.
-                </li>
+                {content.ratios.map(([label, text]) => (
+                  <li key={label}>
+                    <strong className="text-white font-semibold">{label}</strong> {text}
+                  </li>
+                ))}
               </ul>
             </div>
 
@@ -143,8 +168,8 @@ const GuideDrawer = ({ isOpen, onClose }) => {
             </div>
 
             <div className="p-4 bg-[#181B26] border border-white/10 rounded-2xl">
-              <h3 className="text-sm font-semibold text-white mb-1">Quick Reference (8-Speed Auto)</h3>
-              <p className="text-xs text-slate-400 mb-3">Target 70 MPH cruise window in 8th gear:</p>
+              <h3 className="text-sm font-semibold text-white mb-1">{content.refTitle}</h3>
+              <p className="text-xs text-slate-400 mb-3">{content.refSubtitle}</p>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs text-slate-300">
                   <thead className="border-b border-white/10 text-slate-400">
@@ -155,21 +180,13 @@ const GuideDrawer = ({ isOpen, onClose }) => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/10">
-                    <tr>
-                      <td className="py-2 font-mono text-white">35&quot;</td>
-                      <td className="py-2 font-mono text-[#D9F95B]">4.10 – 4.56</td>
-                      <td className="py-2">Maintains stock feel</td>
-                    </tr>
-                    <tr>
-                      <td className="py-2 font-mono text-white">37&quot;</td>
-                      <td className="py-2 font-mono text-[#D9F95B]">4.56 – 4.88</td>
-                      <td className="py-2">Holds 8th gear on grades</td>
-                    </tr>
-                    <tr>
-                      <td className="py-2 font-mono text-white">39&quot;+</td>
-                      <td className="py-2 font-mono text-[#D9F95B]">5.13 – 5.38</td>
-                      <td className="py-2">Maximum crawl &amp; tow torque</td>
-                    </tr>
+                    {content.refRows.map(([tire, ratio, benefit]) => (
+                      <tr key={tire}>
+                        <td className="py-2 font-mono text-white">{tire}</td>
+                        <td className="py-2 font-mono text-[#D9F95B]">{ratio}</td>
+                        <td className="py-2">{benefit}</td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>

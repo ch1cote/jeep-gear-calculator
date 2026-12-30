@@ -8,7 +8,7 @@ import GuideDrawer from './components/GuideDrawer';
 import ScenarioBar, { SETUP_COLORS } from './components/ScenarioBar';
 import { calcRpm, calcWheelTorqueAtSpeed } from './utils/gearMath';
 import { encodeConfigToQuery, decodeConfigFromQuery } from './utils/urlState';
-import jeepData, { DEFAULT_ENGINE_ID, getEngineTorqueCurve } from './data/jeepData';
+import jeepData, { DEFAULT_ENGINE_ID, getEngineTorqueCurve, getMakeForPlatform } from './data/jeepData';
 
 const DEFAULT_CONFIG = {
   platformId: 'jt',
@@ -115,6 +115,14 @@ function App() {
 
   const safeIndex = activeIndex < setups.length ? activeIndex : 0;
   const activeConfig = setups[safeIndex];
+  const activeMake = getMakeForPlatform(activeConfig?.platformId);
+  const uniqueMakes = new Set(setups.map((s) => getMakeForPlatform(s.platformId)));
+  const heroTitle =
+    uniqueMakes.size > 1
+      ? '4x4 Gear Ratio Calculator'
+      : activeMake === 'Toyota'
+        ? 'Toyota Tacoma Gear Calculator'
+        : 'Jeep Gear Ratio Calculator';
   const enrichedSetups = setups.map((cfg, i) => ({
     title: `Setup ${String.fromCharCode(65 + i)}`,
     config: enrichConfig(cfg),
@@ -162,7 +170,7 @@ function App() {
           <section className="hero-dusk-bg rounded-none sm:rounded-3xl px-3.5 py-4 sm:p-6 border-b sm:border border-white/10 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-                Jeep Gear Ratio Calculator
+                {heroTitle}
               </h1>
               <button
                 type="button"
@@ -309,7 +317,11 @@ function App() {
         </button>
       </div>
 
-      <GuideDrawer isOpen={isGuideOpen} onClose={() => setIsGuideOpen(false)} />
+      <GuideDrawer
+        isOpen={isGuideOpen}
+        onClose={() => setIsGuideOpen(false)}
+        activeMake={activeMake}
+      />
     </div>
   );
 }

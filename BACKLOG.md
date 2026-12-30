@@ -4,13 +4,6 @@ Track upcoming features and ideas here as we go. Move completed items to **Done*
 
 ## Backlog
 
-- [ ] **Multi-Vehicle Support (starting with Toyota Tacoma)**
-  - Generalize the drivetrain data schema by make/platform (`Jeep`, `Toyota`, etc.) so platforms, engines, transmissions, transfer cases, and axle ratios can be scoped per vehicle make.
-  - Add **Toyota Tacoma** trims, stock/aftermarket axle ratios (`3.91`, `4.30`, `4.88`, `5.29`), transfer case low ratio (`2.57:1`), and approximate crank torque curves:
-    - **3rd Gen (2016–2023):** `3.5L V6` paired with `AC60F` 6-speed automatic or `RC62F` 6-speed manual.
-    - **4th Gen (2024+):** `2.4L Turbo` paired with 8-speed automatic or 6-speed manual.
-  - Update the header title and Gearing Guide copy dynamically when a non-Jeep vehicle is selected.
-
 - [ ] **Robust Voice & Natural-Language Setup Input** *(currently hidden)*
   - Existing prototype hooks (`src/hooks/useVoiceInput.js`, `src/utils/voiceParser.js`) remain in the repo for future reuse.
   - Add live transcript preview and user confirmation before mutating setup fields.
@@ -24,3 +17,4 @@ Track upcoming features and ideas here as we go. Move completed items to **Done*
 - [x] Segmented multi-setup gear pill outlines, multi-engine torque silhouettes, and `Engine Dyno` view
 - [x] DigitalOcean App Platform deployment config for `gears.rongaulden.com`
 - [x] Export comparison data to CSV (`Export CSV` in Setup Comparison table)
+- [x] Multi-Vehicle Support: Toyota Tacoma 3rd Gen (3.5L V6, AC60F/RC62F) & 4th Gen (2.4L i-FORCE / i-FORCE MAX, AL80F/RC60F), Make selector, make-aware title & Guide

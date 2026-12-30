@@ -1,4 +1,12 @@
 import jeepJson from './jeep.json';
+import {
+  TACOMA_AXLE_RATIOS,
+  TACOMA_PLATFORMS,
+  TACOMA_TRANSFER_CASES,
+  TACOMA_ENGINES,
+  TACOMA_TRANSMISSIONS,
+  TACOMA_TORQUE_CURVES,
+} from './tacomaData';
 
 export const DEFAULT_ENGINE_ID = '3.6-v6';
 
@@ -94,21 +102,49 @@ export const ENGINE_TORQUE_CURVES = {
   '2.0-t': TURBO_I4_CURVE,
   '3.0-diesel': ECODIESEL_CURVE,
   '3.8-v6': JK_38_CURVE,
+  ...TACOMA_TORQUE_CURVES,
 };
+
+export const VEHICLE_MAKES = ['Jeep', 'Toyota'];
+
+const JEEP_PLATFORMS = jeepJson.platforms.map((p) => ({ ...p, make: 'Jeep' }));
+const JEEP_TRANSFER_CASES = jeepJson.transferCases.map((tc) => ({ ...tc, make: 'Jeep' }));
+
+export const ALL_DATA = {
+  platforms: [...JEEP_PLATFORMS, ...TACOMA_PLATFORMS],
+  transmissions: [...jeepJson.transmissions, ...TACOMA_TRANSMISSIONS],
+  transferCases: [...JEEP_TRANSFER_CASES, ...TACOMA_TRANSFER_CASES],
+  engines: [...jeepJson.engines, ...TACOMA_ENGINES],
+  axleRatios: [...new Set([...jeepJson.axleRatios, ...TACOMA_AXLE_RATIOS])].sort((a, b) => a - b),
+};
+
+export const getMakeForPlatform = (platformId) =>
+  ALL_DATA.platforms.find((p) => p.id === platformId)?.make || 'Jeep';
+
+export const getPlatformsForMake = (make) =>
+  ALL_DATA.platforms.filter((p) => p.make === make);
+
+export const getTransferCasesForPlatform = (platformId) => {
+  const make = getMakeForPlatform(platformId);
+  return ALL_DATA.transferCases.filter((tc) => tc.make === make);
+};
+
+export const getAxleRatiosForPlatform = (platformId) =>
+  getMakeForPlatform(platformId) === 'Toyota' ? TACOMA_AXLE_RATIOS : jeepJson.axleRatios;
 
 export const getEngineTorqueCurve = (engineId) =>
   ENGINE_TORQUE_CURVES[engineId] || ENGINE_TORQUE_CURVES[DEFAULT_ENGINE_ID];
 
 export const getEnginesForPlatform = (platformId) =>
-  jeepJson.engines.filter(
+  ALL_DATA.engines.filter(
     (eng) => !eng.platforms || eng.platforms.includes(platformId)
   );
 
 export const getTransmissionsFor = (platformId, engineId) =>
-  jeepJson.transmissions.filter((t) => {
+  ALL_DATA.transmissions.filter((t) => {
     const platformMatch = !t.platforms || t.platforms.includes(platformId);
     const engineMatch = !t.engines || !engineId || t.engines.includes(engineId);
     return platformMatch && engineMatch;
   });
 
-export default jeepJson;
+export default ALL_DATA;
