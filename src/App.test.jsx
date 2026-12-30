@@ -169,7 +169,23 @@ describe('Overland Dusk UI smoke & regression tests', () => {
       <GearTable scenarios={[manualSetup, jk4SpSetup]} activeIndex={0} />
     );
     expect(mixedGearTableHtml).toContain('3.8L V6 (JK)');
+    expect(mixedGearTableHtml).toContain('6-Spd');
+    expect(mixedGearTableHtml).toContain('4-Spd');
     expect(mixedGearTableHtml).toContain('6th');
+    expect(mixedGearTableHtml).toContain('5.13');
+    expect(mixedGearTableHtml).toContain('2.84');
+    expect(mixedGearTableHtml).toContain('0.72');
+    expect(mixedGearTableHtml).not.toContain('5.13:1');
+
+    const tableContainer = document.createElement('div');
+    tableContainer.innerHTML = mixedGearTableHtml;
+    const rows = Array.from(tableContainer.querySelectorAll('tbody tr'));
+    const firstGearRatioCell = rows[0].querySelectorAll('td')[1];
+    expect(firstGearRatioCell.textContent).toContain('5.13');
+    expect(firstGearRatioCell.textContent).toContain('2.84');
+    const sixthGearRatioCell = rows[5].querySelectorAll('td')[1];
+    expect(sixthGearRatioCell.textContent).toContain('0.72');
+    expect(sixthGearRatioCell.textContent).toContain('—');
   });
 
   it('renders segmented circular gear pill outlines for overlapping setups across 8-, 6-, and 4-speed transmissions', () => {

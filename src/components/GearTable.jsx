@@ -90,6 +90,7 @@ const GearTable = ({ scenarios = [], activeIndex = 0, defaultCruiseMph = 70 }) =
                   <div className="text-[11px] font-normal text-slate-400 normal-case tabular-nums">
                     {item.cfg.axleRatio.toFixed(2)} / {item.cfg.actualTireDiameter}&quot; •{' '}
                     {getEngineTorqueCurve(item.cfg.engineId).shortLabel}
+                    {hasMixedTrans ? ` • ${item.cfg.transmission.gears.length}-Spd` : ''}
                   </div>
                 </th>
               ))}
@@ -119,8 +120,27 @@ const GearTable = ({ scenarios = [], activeIndex = 0, defaultCruiseMph = 70 }) =
                   <td className="py-3 px-3.5 font-semibold text-slate-200 whitespace-nowrap">
                     {formatOrdinal(gIdx + 1)}
                   </td>
-                  <td className="py-3 px-3 font-mono text-xs text-slate-400 tabular-nums whitespace-nowrap">
-                    {baseGear ? baseGear.ratio.toFixed(2) : '—'}
+                  <td className="py-3 px-3 font-mono text-xs text-slate-400 tabular-nums whitespace-nowrap align-top">
+                    {normalized.length === 1 ? (
+                      <span>{baseGear ? baseGear.ratio.toFixed(2) : '—'}</span>
+                    ) : (
+                      <div className="flex flex-col gap-0.5">
+                        {normalized.map((item, sIdx) => {
+                          const g = item.cfg.transmission.gears[gIdx];
+                          return (
+                            <div key={sIdx} className="inline-flex items-center gap-1.5">
+                              <span
+                                className="w-1.5 h-1.5 rounded-full shrink-0"
+                                style={{ backgroundColor: item.color }}
+                              />
+                              <span className={g ? 'text-slate-300' : 'text-slate-600'}>
+                                {g ? g.ratio.toFixed(2) : '—'}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </td>
                   {normalized.map((item, sIdx) => {
                     const { axleRatio, actualTireDiameter, transmissionId, transmission, engineId } =
@@ -188,8 +208,7 @@ const GearTable = ({ scenarios = [], activeIndex = 0, defaultCruiseMph = 70 }) =
                         <div className="text-[11px] text-slate-400 mt-0.5">
                           {Math.round(minMph)}–{Math.round(maxUsableMph)} mph{' '}
                           <span className="text-slate-500">
-                            (max {Math.round(redlineMph)}
-                            {hasMixedTrans ? ` • ${setupGear.ratio.toFixed(2)}:1` : ''})
+                            (max {Math.round(redlineMph)})
                           </span>
                         </div>
                       </td>
